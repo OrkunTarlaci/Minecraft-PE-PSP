@@ -11,6 +11,7 @@ extern World g_world;
 #include "client/renderer/entity/item_renderer.h"
 #include "client/renderer/entity/throwable_renderer.h"
 #include "client/renderer/entity/pig_renderer.h"
+#include "client/renderer/entity/wolf_renderer.h"
 #include "client/renderer/entity/cow_renderer.h"
 #include "client/renderer/entity/chicken_renderer.h"
 #include "client/renderer/entity/sheep_renderer.h"
@@ -18,7 +19,12 @@ extern World g_world;
 #include "world/item/item.h"
 #include "client/renderer/entity/creeper_renderer.h"
 #include "client/renderer/entity/spider_renderer.h"
+#include "client/renderer/entity/villager_renderer.h"
+#include "client/renderer/entity/nether_mob_renderers.h"
+#include "client/renderer/entity/extra_mob_renderers.h"
 #include "client/renderer/entity/tripod_camera_renderer.h"
+#include "client/renderer/entity/end_renderers.h"
+#include "world/entity/entity_types.h"
 #include "world/entity/entity.h"
 #include "world/entity/local_player.h"
 #include "world/entity/tripod_camera.h"
@@ -38,6 +44,7 @@ EntityRenderDispatcher::EntityRenderDispatcher() {
     assign(ER_SNOWBALL_RENDERER, new ThrowableRenderer());
     assign(ER_THROWNEGG_RENDERER, new ThrowableRenderer());
     assign(ER_PIG_RENDERER, new PigRenderer());
+    assign(ER_WOLF_RENDERER, new WolfRenderer());
     assign(ER_COW_RENDERER, new CowRenderer());
     assign(ER_CHICKEN_RENDERER, new ChickenRenderer());
     assign(ER_SHEEP_RENDERER, new SheepRenderer());
@@ -48,6 +55,24 @@ EntityRenderDispatcher::EntityRenderDispatcher() {
                                                        false, false, ITEM_SWORD_GOLD));
     assign(ER_CREEPER_RENDERER,   new CreeperRenderer());
     assign(ER_SPIDER_RENDERER,    new SpiderRenderer());
+    assign(ER_VILLAGER_RENDERER,  new VillagerRenderer());
+    assign(ER_IRONGOLEM_RENDERER, new IronGolemRenderer());
+    assign(ER_BLAZE_RENDERER,     new BlazeRenderer());
+    assign(ER_ENDERMAN_RENDERER,  new EndermanRenderer());
+    assign(ER_SLIME_RENDERER,     new SlimeRenderer());
+    assign(ER_MAGMACUBE_RENDERER, new MagmaCubeRenderer());
+    assign(ER_WITHERSKELETON_RENDERER, new HumanoidRenderer("data/images/mob/wither_skeleton.png",
+                                                            true, false, ITEM_SWORD_STONE, 1.2f));
+    assign(ER_ZOMBIEVILLAGER_RENDERER, new ZombieVillagerRenderer());
+    assign(ER_WITCH_RENDERER,     new WitchRenderer());
+    assign(ER_SILVERFISH_RENDERER, new SilverfishRenderer());
+    assign(ER_OCELOT_RENDERER,    new OcelotRenderer());
+    assign(ER_SNOWGOLEM_RENDERER, new SnowGolemRenderer());
+    assign(ER_HORSE_RENDERER,     new HorseRenderer());
+    assign(ER_SQUID_RENDERER,     new SquidRenderer());
+    assign(ER_FISH_RENDERER,      new FishRenderer());
+    assign(ER_ENDERDRAGON_RENDERER,  new EnderDragonRenderer());
+    assign(ER_ENDERCRYSTAL_RENDERER, new EnderCrystalRenderer());
     for (int i = 0; i < MAX_RENDERERS; i++)
         if (_renderers[i]) _renderers[i]->init(this);
 }
@@ -92,10 +117,14 @@ void EntityRenderDispatcher::renderAll(Level* level, float a) {
 
         if (g_photoPending && e == g_photoCamera) continue;
 
-        if (!worldColumnDrawn(&g_world, e->x, e->z)) continue;
+        // the dragon flies over the void and is seen from far away
+        const int tid = e->getEntityTypeId();
+        const bool boss = tid == EntityTypes::IdEnderDragon;
+        const float lim2 = boss ? 160.0f * 160.0f : tid == EntityTypes::IdEnderCrystal ? 96.0f * 96.0f : entDist2;
+        if (!boss && !worldColumnDrawn(&g_world, e->x, e->z)) continue;
         if (level->player) {
             float dx = e->x - level->player->x, dy = e->y - level->player->y, dz = e->z - level->player->z;
-            if (dx * dx + dy * dy + dz * dz > entDist2) continue;
+            if (dx * dx + dy * dy + dz * dz > lim2) continue;
             if (!e->shouldRender(level->player->x, level->player->y, level->player->z)) continue;
         }
         render(e, a);

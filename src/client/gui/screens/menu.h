@@ -187,6 +187,10 @@ void guiOptionSwitch(MenuState& s, float x, float y, float w, float h,
 
 unsigned int menuSelectionSig(const MenuState& s);
 
+// the Language box on the title screen (Triangle)
+bool titleLangBoxOpen();
+unsigned int titleLangSig();
+
 unsigned int optionsValueSig();
 
 extern bool g_craftOpen;
@@ -206,6 +210,10 @@ void gameHintsDraw(MenuState& s);
 class FurnaceTileEntity;
 class ChestTileEntity;
 extern bool g_furnaceOpen;
+extern bool g_enchOpen;
+extern bool g_tradeOpen;
+void enchantOpen(int x, int y, int z);
+bool enchantFocusIsOffers();
 void furnaceOpen(FurnaceTileEntity* fe);
 extern bool g_chestOpen;
 void chestOpen(ChestTileEntity* ce);
@@ -219,6 +227,9 @@ void inBedRenderFade(MenuState& s);
 
 extern bool g_deadScreen;
 void deadScreenOpen();
+
+extern bool g_creditsOpen;
+void creditsOpen();
 
 class SignTileEntity;
 extern SignTileEntity* g_signEditing;

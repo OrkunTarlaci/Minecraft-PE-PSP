@@ -45,11 +45,13 @@ const Material& materialOf(unsigned char id) {
         case BLOCK_WALL_SIGN: case BLOCK_FENCE: case BLOCK_TRAPDOOR: case BLOCK_FENCE_GATE:
 
         case BLOCK_WOOD_SLAB: case BLOCK_WOOD_SLAB_DOUBLE:
+        case BLOCK_WOOD_PLATE:
             return Material::wood;
         case BLOCK_GOLD_BLOCK: case BLOCK_IRON_BLOCK: case BLOCK_DIAMOND_BLOCK: case BLOCK_DOOR_IRON:
         case BLOCK_COAL_BLOCK:
         case BLOCK_IRON_BARS:
         case BLOCK_NETHER_REACTOR:
+        case BLOCK_CAULDRON:
             return Material::metal;
         case BLOCK_WATER: case BLOCK_CALM_WATER:
             return Material::water;
@@ -69,6 +71,7 @@ const Material& materialOf(unsigned char id) {
             return Material::sand;
 
         case BLOCK_TORCH: case BLOCK_LADDER: case BLOCK_RAIL: case BLOCK_GOLDEN_RAIL:
+        case BLOCK_FLOWER_POT:
             return Material::decoration;
         case BLOCK_GLASS: case BLOCK_GLOWSTONE: case BLOCK_GLASS_PANE:
             return Material::glass;

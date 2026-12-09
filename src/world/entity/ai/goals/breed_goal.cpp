@@ -1,3 +1,4 @@
+#include "client/achievement/achievements.h"
 #include "world/entity/ai/goals/breed_goal.h"
 #include "world/entity/ai/look_control.h"
 #include "world/entity/animal/animal.h"
@@ -21,10 +22,14 @@ Animal* BreedGoal::partner() const {
 Animal* BreedGoal::findFreePartner() {
     static EntityList nearby;
     AABB box = animal->bb.grow(8.0f, 8.0f, 8.0f);
-    animal->level->getEntitiesOfType(animal->getEntityTypeId(), box, nearby);
-    for (unsigned int i = 0; i < nearby.size(); i++) {
-        Animal* other = (Animal*)nearby[i];
-        if (animal->canMate(other)) return other;
+    for (int pass = 0; pass < 2; pass++) {
+        const int type = pass == 0 ? animal->getEntityTypeId() : animal->altMateType();
+        if (type < 0) break;
+        animal->level->getEntitiesOfType(type, box, nearby);
+        for (unsigned int i = 0; i < nearby.size(); i++) {
+            Animal* other = (Animal*)nearby[i];
+            if (animal->canMate(other)) return other;
+        }
     }
     return 0;
 }
@@ -84,6 +89,7 @@ void BreedGoal::breed() {
     baby->moveTo(animal->x, animal->y, animal->z, 0.0f, 0.0f);
     baby->setDespawnProtected();
     animal->level->addEntity(baby);
+    achUnlock(ACH_BREED);
 
     particlesHeartBurst(animal->x, animal->y - animal->heightOffset, animal->z,
                         animal->bbWidth, animal->bbHeight);

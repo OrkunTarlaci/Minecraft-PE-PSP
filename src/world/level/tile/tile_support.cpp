@@ -9,8 +9,10 @@ bool supportCanSurvive(World* w, unsigned char id, int x, int y, int z, int data
         case BLOCK_CARPET:
 
             return worldBlock(w, x, y - 1, z) != BLOCK_AIR;
+        case BLOCK_STONE_PLATE: case BLOCK_WOOD_PLATE:
+            return isSolidPhys(worldBlock(w, x, y - 1, z)) || isFence(worldBlock(w, x, y - 1, z));
 
-        case BLOCK_CAKE:
+        case BLOCK_CAKE: case BLOCK_FLOWER_POT:
             return materialOf(worldBlock(w, x, y - 1, z)).isSolid();
         case BLOCK_SIGN:
             return materialOf(worldBlock(w, x, y - 1, z)).isSolid();

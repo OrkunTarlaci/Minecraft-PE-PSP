@@ -9,6 +9,7 @@ void guiOpenSignEditor(SignTileEntity* te);
 void guiOpenFurnace(FurnaceTileEntity* te);
 void guiOpenChest(ChestTileEntity* te);
 void guiOpenCrafting(bool stonecutter);
+void guiOpenEnchanting(int x, int y, int z);
 void guiChatMessage(const char* msg);
 
 bool chestGuiSuppressed();

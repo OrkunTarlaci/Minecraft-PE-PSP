@@ -35,7 +35,7 @@ static int         s_vcount = 0;
 static bool shadowBuried(int xt, int yt, int zt) {
     unsigned char here = worldBlock(&g_world, xt, yt, zt);
     if (here == BLOCK_AIR || !isSolidPhys(here)) return false;
-    BlockAABB b[3];
+    BlockAABB b[5];
     const int nb = Tile::tiles[here]->getAABB(&g_world, xt, yt, zt, b);
     for (int i = 0; i < nb; i++)
         if (b[i].y1 > (float)yt + 1.0f / 64.0f) return true;

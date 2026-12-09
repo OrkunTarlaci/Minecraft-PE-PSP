@@ -9,6 +9,9 @@ struct Texture;
 
 struct MobVertex { float u, v; float x, y, z; };
 
+// Set by a renderer around mobRenderParts for glowing mobs (blaze, eyes).
+extern bool g_mobFullBright;
+
 #define MOB_LIGHTING 1
 
 inline void mobFaceNormal(int face, float* n) {

@@ -31,7 +31,9 @@ public:
     bool isInLove() const { return inLove > 0; }
     void resetLove() { inLove = 0; }
 
-    bool canMate(Animal* other);
+    virtual bool canMate(Animal* other);
+    // another entity type this one can breed with (horse <-> donkey), or -1
+    virtual int  altMateType() const { return -1; }
 
     virtual bool isFood(ItemInstance* item);
 

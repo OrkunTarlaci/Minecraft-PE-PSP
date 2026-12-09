@@ -157,6 +157,9 @@ MobAnim mobAnimSetup(Mob* mob, float rot, float a) {
     return m;
 }
 
+bool g_mobFullBright = false;
+bool g_mobBlend = false;
+
 void mobRenderParts(Mob* mob, MobPart* parts, int count, Texture* tex,
                     float x, float y, float z, float ibody, float a, unsigned int tint,
                     float babyHeadY, float babyHeadZ, float modelScale,
@@ -165,6 +168,7 @@ void mobRenderParts(Mob* mob, MobPart* parts, int count, Texture* tex,
 
     int bx = (int)floorf(x), by = (int)floorf(feet + mob->bbHeight * 0.66f), bz = (int)floorf(z);
     unsigned int brCol = brightColorFloored(lightRawAt(&g_world, bx, by, bz), ENTITY_LIGHT_FLOOR);
+    if (g_mobFullBright) brCol = 0xFFFFFFFFu;
     if (tint != 0xFFFFFFFFu) brCol = mul(brCol, tint);
 
     if (mob->hurtTime > 0 || mob->deathTime > 0) {
@@ -207,7 +211,12 @@ void mobRenderParts(Mob* mob, MobPart* parts, int count, Texture* tex,
             }                                                                          \
         }
 
-    sceGuDisable(GU_BLEND);
+    if (g_mobBlend) {
+        sceGuEnable(GU_BLEND);
+        sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    } else {
+        sceGuDisable(GU_BLEND);
+    }
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
 
     sceGuEnable(GU_ALPHA_TEST);

@@ -108,11 +108,7 @@ Recipes::Recipes() {
                         "#",
                         "Y", { ITEM('Y', ITEM_FEATHER), ITEM('X', ITEM_FLINT), ITEM('#', ITEM_STICK) });
 
-        addShapedRecipe(ItemInstance(ITEM_CAMERA, 1, 0),
-                        "GPG",
-                        "GRG",
-                        "S S", { ITEM('G', ITEM_GOLD_INGOT), TILE('P', BLOCK_GLASS_PANE),
-                                 ITEM('R', ITEM_REDSTONE),   ITEM('S', ITEM_STICK) });
+        // Camera removed from the game (no recipe, not in creative).
     }
 
     {
@@ -151,6 +147,10 @@ Recipes::Recipes() {
     addShapedRecipe(ItemInstance(ITEM_SEEDS_PUMPKIN, 4, 0),
                     "M", { TILE('M', BLOCK_PUMPKIN) });
 
+    addShapelessRecipe(ItemInstance(ITEM_BLAZE_POWDER, 2, 0),
+        { ItemInstance(ITEM_BLAZE_ROD, 1, 0) });
+    addShapelessRecipe(ItemInstance(ITEM_EYE_OF_ENDER, 1, 0),
+        { ItemInstance(ITEM_BLAZE_POWDER, 1, 0), ItemInstance(ITEM_ENDER_PEARL, 1, 0) });
     addShapelessRecipe(ItemInstance(ITEM_PUMPKIN_PIE, 1, 0),
         { ItemInstance(BLOCK_PUMPKIN, 1, 0), ItemInstance(ITEM_SUGAR, 1, 0),
           ItemInstance(ITEM_EGG, 1, 0) });
@@ -173,6 +173,11 @@ Recipes::Recipes() {
     addShapedRecipe(ItemInstance(BLOCK_CRAFTING_TABLE, 1, 0),
                     "##",
                     "##", { TILE('#', BLOCK_PLANKS) });
+
+    addShapedRecipe(ItemInstance(BLOCK_ENCHANT_TABLE, 1, 0),
+                    " B ",
+                    "D#D",
+                    "###", { ITEM('B', ITEM_BOOK), ITEM('D', ITEM_DIAMOND), TILE('#', BLOCK_OBSIDIAN) });
 
     addShapedRecipe(ItemInstance(BLOCK_STONECUTTER, 1, 0),
                     "##",
@@ -355,6 +360,28 @@ Recipes::Recipes() {
     addShapedRecipe(ItemInstance(BLOCK_SLAB, 6, SLAB_BRICK),
                     "###", { TILE('#', BLOCK_BRICKS) });
 
+    addShapedRecipe(ItemInstance(BLOCK_STONE_PLATE, 1, 0), "##", { TILE('#', BLOCK_STONE) });
+    addShapedRecipe(ItemInstance(ITEM_CAULDRON, 1, 0),
+                    "# #",
+                    "# #",
+                    "###", { ITEM('#', ITEM_IRON_INGOT) });
+    addShapedRecipe(ItemInstance(ITEM_GOLD_NUGGET, 9, 0), "#", { ITEM('#', ITEM_GOLD_INGOT) });
+    addShapedRecipe(ItemInstance(ITEM_GOLD_INGOT, 1, 0),
+                    "###",
+                    "###",
+                    "###", { ITEM('#', ITEM_GOLD_NUGGET) });
+    addShapedRecipe(ItemInstance(ITEM_APPLE_GOLD, 1, 0),
+                    "###",
+                    "#X#",
+                    "###", { ITEM('#', ITEM_GOLD_NUGGET), ITEM('X', ITEM_APPLE) });
+    addShapedRecipe(ItemInstance(ITEM_APPLE_GOLD, 1, 1),
+                    "###",
+                    "#X#",
+                    "###", { TILE('#', BLOCK_GOLD_BLOCK), ITEM('X', ITEM_APPLE) });
+    addShapedRecipe(ItemInstance(ITEM_FLOWER_POT, 1, 0),
+                    "# #",
+                    " # ", { ITEM('#', ITEM_BRICK) });
+    addShapedRecipe(ItemInstance(BLOCK_WOOD_PLATE, 1, 0), "##", { TILE('#', BLOCK_PLANKS) });
     for (short c = 0; c < 16; ++c)
         addShapedRecipe(ItemInstance(BLOCK_CARPET, 3, c),
                         "##", { INST('#', BLOCK_WOOL, c) });
@@ -439,11 +466,6 @@ Recipes::Recipes() {
                     "# #",
                     "###", { ITEM('#', ITEM_IRON_INGOT) });
 
-    addShapedRecipe(ItemInstance(ITEM_CLOCK, 1, 0),
-                    " # ",
-                    "#X#",
-                    " # ", { ITEM('#', ITEM_GOLD_INGOT), ITEM('X', ITEM_REDSTONE) });
-
     addShapedRecipe(ItemInstance(ITEM_COMPASS, 1, 0),
                     " # ",
                     "#X#",
@@ -504,9 +526,4 @@ Recipes::Recipes() {
     addShapedRecipe(ItemInstance(BLOCK_IRON_BARS, 16, 0),
                     "###",
                     "###", { ITEM('#', ITEM_IRON_INGOT) });
-
-    addShapedRecipe(ItemInstance(BLOCK_NETHER_REACTOR, 1, 0),
-                    "X#X",
-                    "X#X",
-                    "X#X", { ITEM('#', ITEM_DIAMOND), ITEM('X', ITEM_IRON_INGOT) });
 }

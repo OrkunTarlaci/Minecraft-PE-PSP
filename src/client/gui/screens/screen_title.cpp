@@ -1,4 +1,7 @@
 
+#include "client/lang/lang.h"
+#include "platform/audio/sound.h"
+#include "gpu/gui_atlas.h"
 #include <pspctrl.h>
 #include <pspgu.h>
 
@@ -56,6 +59,7 @@ enum { BTN_PLAY = 0, BTN_SETTINGS = 1, BTN_SKINS = 2, numButtons = 3 };
 
 static float s_skinRot = 0.0f;
 
+
 static const int SKIN_STICK_DZ = 48;
 
 static const unsigned int kTitleSeed[3] = {
@@ -63,6 +67,35 @@ static const unsigned int kTitleSeed[3] = {
 };
 #define TITLE_SEED_LEN 14
 static int s_seedHold = 0;
+
+static bool s_langOpen = false;
+static int  s_langSel = 0;
+bool titleLangBoxOpen() { return s_langOpen; }
+unsigned int titleLangSig() { return s_langOpen ? 0x51A70000u + s_langSel * 7 + langCurrent() * 131 : (unsigned int)langCurrent(); }
+
+// The Language box: a small window over the title screen.
+static void drawLangBox(MenuState& s) {
+    if (!s.haveGui || !s.haveFont) return;
+    sceGuDisable(GU_DEPTH_TEST);
+    drawRect(0.0f, 0.0f, 480.0f, 272.0f, 0xA0000000u);
+    const int n = langCount();
+    const float rowH = 20.0f, pitch = 24.0f, w = 120.0f;
+    const float h = 30.0f + n * pitch;
+    const float x = (VW - w) / 2.0f, y = (VH - h) / 2.0f - 6.0f;
+    drawNinePatch(s, GA_SS_PANE_X, GA_SS_PANE_Y, 8, 8, 2, x - 6.0f, y - 4.0f, w + 12.0f, h + 8.0f);
+    const char* title = "Language";
+    const float tw = fontTextWidth(&s.font, title) * UI_SCALE;
+    fontDrawTextShadow(&s.font, (VW * UI_SCALE - tw) / 2.0f, (y + 4.0f) * UI_SCALE, title, 0xFFFFFFFFu, UI_SCALE);
+    for (int i = 0; i < n; i++) {
+        const float by = y + 22.0f + i * pitch;
+        const bool hover = (s_langSel == i);
+        guiTButton(s, x, by, w, rowH, hover);
+        char label[48];
+        snprintf(label, sizeof(label), "%s%s", langName(i), i == langCurrent() ? " *" : "");
+        guiTButtonLabel(s, x, by, w, rowH, label, hover, true);
+    }
+    sceGuEnable(GU_DEPTH_TEST);
+}
 
 struct TitleScreen : Screen {
     void renderContent(MenuState& s);
@@ -83,6 +116,33 @@ void TitleScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int h
     int& optCategory = s.optCategory;
 
     if (skinPageIsOpen()) { skinPageInput(s, pressed); return; }
+
+    if (s_langOpen) {
+        const int n = langCount();
+        if ((pressed & PSP_CTRL_UP) && s_langSel > 0) { s_langSel--; soundPlay("random.click", 1.0f, 1.0f); }
+        if ((pressed & PSP_CTRL_DOWN) && s_langSel < n - 1) { s_langSel++; soundPlay("random.click", 1.0f, 1.0f); }
+        if (pressed & PSP_CTRL_CROSS) {
+            langSet(s_langSel);
+            s_langOpen = false;
+            soundPlay("random.click", 1.0f, 1.0f);
+        } else if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_TRIANGLE)) {
+            s_langOpen = false;
+            soundPlay("random.click", 1.0f, 1.0f);
+        }
+        return;
+    }
+    // Circle: straight into the skins
+    if (pressed & PSP_CTRL_CIRCLE) {
+        skinPageOpen();
+        soundPlay("random.click", 1.0f, 1.0f);
+        return;
+    }
+    if (pressed & PSP_CTRL_TRIANGLE) {
+        s_langOpen = true;
+        s_langSel = langCurrent();
+        soundPlay("random.click", 1.0f, 1.0f);
+        return;
+    }
 
     bool stickTurning = false;
     if (selected == BTN_SKINS) {
@@ -209,6 +269,10 @@ void TitleScreen::renderContent(MenuState& s) {
         }
         sceGuEnable(GU_DEPTH_TEST);
     }
+#ifdef LANGBOX_TEST
+    { static int f = 0; if (++f == 90) { s_langOpen = true; s_langSel = 1; } }
+#endif
+    if (s_langOpen) drawLangBox(s);
 }
 
 static TitleScreen s_titleScreen;

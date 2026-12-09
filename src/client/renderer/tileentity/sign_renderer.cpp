@@ -243,5 +243,6 @@ void renderAllTileEntities(Level* level, float a) {
         if (te->rendererId == TR_SIGN_RENDERER) renderSign((SignTileEntity*)te, a);
         else                                    renderChestTile((ChestTileEntity*)te, a);
     }
+    renderEnchantBooks(level, a);
 
 }

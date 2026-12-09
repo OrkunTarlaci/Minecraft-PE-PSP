@@ -1,3 +1,6 @@
+#include <strings.h>
+#include "platform/path.h"
+#include <pspiofilemgr.h>
 #include "client/skin/skin_pack.h"
 
 #include <pspgu.h>
@@ -360,6 +363,55 @@ bool skinDefaultLoadTexture(int i, Texture* out) {
     return textureLoad16(path, out, GU_PSM_5551);
 }
 
+static char s_custom[SKIN_MAX_CUSTOM][64];
+static char s_customName[SKIN_MAX_CUSTOM][48];
+static int  s_customCount = 0;
+
+int skinCustomScan(void) {
+    s_customCount = 0;
+    SceUID d = sceIoDopen(assetPath("data/skins"));
+    if (d < 0) return 0;
+    SceIoDirent e;
+    memset(&e, 0, sizeof(e));
+    while (sceIoDread(d, &e) > 0 && s_customCount < SKIN_MAX_CUSTOM) {
+        const size_t n = strlen(e.d_name);
+        if (!FIO_S_ISDIR(e.d_stat.st_mode) && n > 4 && n < sizeof(s_custom[0]) &&
+            strcasecmp(e.d_name + n - 4, ".png") == 0) {
+            // sorted by name
+            int i = s_customCount++;
+            while (i > 0 && strcasecmp(s_custom[i - 1], e.d_name) > 0) {
+                strcpy(s_custom[i], s_custom[i - 1]);
+                strcpy(s_customName[i], s_customName[i - 1]);
+                i--;
+            }
+            snprintf(s_custom[i], sizeof(s_custom[0]), "%s", e.d_name);
+            snprintf(s_customName[i], sizeof(s_customName[0]), "%.*s", (int)n - 4, e.d_name);
+            for (char* ch = s_customName[i]; *ch; ch++) if (*ch == '_' || *ch == '-') *ch = ' ';
+        }
+        memset(&e, 0, sizeof(e));
+    }
+    sceIoDclose(d);
+    return s_customCount;
+}
+
+int skinCustomCount(void) { return s_customCount; }
+const char* skinCustomFile(int i) { return (i >= 0 && i < s_customCount) ? s_custom[i] : ""; }
+const char* skinCustomName(int i) { return (i >= 0 && i < s_customCount) ? s_customName[i] : ""; }
+int skinCustomFind(const char* file) {
+    for (int i = 0; i < s_customCount; i++) if (strcasecmp(s_custom[i], file) == 0) return i;
+    return -1;
+}
+
+bool skinCustomLoadTexture(const char* file, Texture* out) {
+    if (!file || !file[0] || strchr(file, '/')) return false;
+    char path[128];
+    snprintf(path, sizeof(path), "data/skins/%s", file);
+    if (!textureLoad16(path, out, GU_PSM_5551)) return false;
+    // only the classic sheet sizes: 64 wide, 32 or 64 tall
+    if (out->realW != 64 || (out->realH != 32 && out->realH != 64)) { textureFree(out); return false; }
+    return true;
+}
+
 static char s_favs[SKIN_MAX_FAVORITES][96];
 static int  s_favCount = 0;
 static int  s_favPos = 0;
@@ -444,8 +496,13 @@ static void loadChosen(void) {
         s_haveTex = skinDefaultLoadTexture(atoi(s_option + 8), &s_tex);
         if (s_haveTex) return;
     }
+    if (strncmp(s_option, "custom:", 7) == 0) {
+        s_haveTex = skinCustomLoadTexture(s_option + 7, &s_tex);
+        if (s_haveTex) return;
+        printf("custom skin %s not usable, falling back to the default skin\n", s_option + 7);
+    }
     const char* colon = strrchr(s_option, ':');
-    if (s_option[0] && colon && strncmp(s_option, "default:", 8) != 0) {
+    if (s_option[0] && colon && strncmp(s_option, "default:", 8) != 0 && strncmp(s_option, "custom:", 7) != 0) {
         char path[160];
         snprintf(path, sizeof(path), "data/skinpacks/%.*s", (int)(colon - s_option), s_option);
         int idx = atoi(colon + 1);

@@ -1,3 +1,4 @@
+#include "world/entity/extra_mobs.h"
 #include "world/inventory/inventory.h"
 #include "world/item/tile_item.h"
 #include "world/item/item_instance.h"
@@ -11,6 +12,7 @@
 #include "world/entity/local_player.h"
 #include "client/player/player_state.h"
 #include <math.h>
+#include "world/entity/npc/iron_golem.h"
 
 bool placeTileResolved(World* w, int nx, int ny, int nz, int tileId, int data, Player* placer) {
 
@@ -26,6 +28,8 @@ bool placeTileResolved(World* w, int nx, int ny, int nz, int tileId, int data, P
     worldNotifyNeighborsChanged(w, nx, ny, nz);
     worldUpdateLights(w);
     worldRebuildAroundNow(w, nx, ny, nz);
+    if (tileId == BLOCK_PUMPKIN || tileId == BLOCK_PUMPKIN_LIT)
+        if (!ironGolemTrySummon(nx, ny, nz)) snowGolemTrySummon(nx, ny, nz);
     return true;
 }
 
@@ -193,6 +197,8 @@ bool BedItem::useOn(ItemInstance* item, Player* player, World* w, int x, int y, 
     return true;
 }
 
+bool portalTryLight(World* w, int x, int y, int z);
+
 bool FlintAndSteelItem::useOn(ItemInstance*, Player* player, World* w, int x, int y, int z, int face,
                               float, float, float) {
     if (worldBlock(w, x, y, z) == BLOCK_TNT) {
@@ -205,6 +211,7 @@ bool FlintAndSteelItem::useOn(ItemInstance*, Player* player, World* w, int x, in
     int fz = z + kFaceNeighbor[face][2];
     if (worldBlock(w, fx, fy, fz) == BLOCK_AIR && fireMayPlace(w, fx, fy, fz)) {
         firePlace(w, fx, fy, fz);
+        portalTryLight(w, fx, fy, fz);
 
         g_level.playSound(fx + 0.5f, fy + 0.5f, fz + 0.5f, "fire.ignite", 1.0f,
                           (rand() / (float)RAND_MAX) * 0.4f + 0.8f);

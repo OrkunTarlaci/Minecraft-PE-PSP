@@ -61,7 +61,7 @@ bool SpawnEggItem::useOn(ItemInstance* item, Player* player, World* world,
         return true;
     }
 
-    Mob* m = MobFactory::createMob(mobType, &g_level);
+    Mob* m = MobFactory::createMob(mobType, &g_level, 0);
     if (!m) {
         spawnEggRefused(MobCap::NO_ROOM);
         return true;

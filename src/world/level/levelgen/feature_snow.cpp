@@ -2,7 +2,7 @@
 #include "world/level/world.h"
 
 void snowCap(World* w, int chunkX, int chunkZ, float* mTemp) {
-    const float SNOW_CUTOFF = 0.5f, SNOW_SCALE = 0.3f;
+    const float SNOW_CUTOFF = 0.38f, SNOW_SCALE = 0.3f;
     for (int lx = 0; lx < 16; lx++)
     for (int lz = 0; lz < 16; lz++) {
         int gx = chunkX * 16 + lx, gz = chunkZ * 16 + lz;

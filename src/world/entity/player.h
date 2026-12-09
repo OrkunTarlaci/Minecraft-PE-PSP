@@ -60,7 +60,18 @@ public:
 
     int score;
     int getScore() const { return score; }
-    virtual void awardKillScore(Entity* victim, int amount) { score += amount; }
+    virtual void awardKillScore(Entity* victim, int amount);
+
+    // experience: whole levels plus progress (0..1) toward the next one
+    int   xpLevel;
+    float xpProgress;
+    unsigned int enchSeed;   // picks the enchanting table's offers
+    int   lastAttackedId = 0, lastAttackedTick = 0;   // for tame wolves
+    // Sprinting (Java/PE): double-tap forward. 30% faster on the ground,
+    // a longer sprint-jump, extra knockback on the first hit; costs hunger.
+    bool  sprinting = false;
+    virtual float getWalkingSpeedModifier() { return sprinting ? 1.3f : 1.0f; }
+    void giveXp(int points);
 
     enum { BED_OK = 0, BED_NOT_POSSIBLE_HERE = 1, BED_NOT_POSSIBLE_NOW = 2,
            BED_TOO_FAR_AWAY = 3, BED_OTHER_PROBLEM = 4, BED_NOT_SAFE = 5 };
@@ -85,6 +96,26 @@ public:
     virtual void causeFallDamage(float dist);
 
     virtual void travel(float xs, float yf);
+
+    // hunger, the way today's Minecraft keeps it (FoodData)
+    int   foodLevel = 20, lastFoodLevel = 20;
+    float foodSaturation = 5.0f, foodExhaustion = 0.0f;
+    int   foodTimer = 0;
+    float healCarry = 0.0f;
+    // the few status effects food can give (ticks left, amplifier)
+    int   poisonTicks = 0, poisonAmp = 0;
+    int   hungerTicks = 0, hungerAmp = 0;
+    int   nauseaTicks = 0;
+    // golden apples: regeneration, absorption (extra hearts), resistance, fire resistance
+    int   regenTicks = 0, regenAmp = 0;
+    int   absorbHp = 0, absorbTicks = 0;
+    int   resistTicks = 0, fireResTicks = 0;
+    virtual void actuallyHurt(int dmg);
+    void  causeFoodExhaustion(float amount);
+    bool  canEat(bool always) const { return always || foodLevel < 20; }
+    void  eat(int nutrition, float saturationModifier);
+    void  foodTick();
+    void  resetFood();
 
 protected:
     virtual void addAdditonalSaveData(CompoundTag* tag);

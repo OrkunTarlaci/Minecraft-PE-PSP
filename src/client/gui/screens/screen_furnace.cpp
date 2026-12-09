@@ -67,6 +67,7 @@ static void moveToFurnace(int invSlot, int n) {
     int moved = 0;
     if (dst.isNull()) {
         dst = ItemInstance(src->id, (short)n, src->data);
+        dst.ench = src->ench;
         moved = n;
     } else if (dst.id == src->id && dst.data == src->data) {
         int space = dst.getMaxStackSize() - dst.count;

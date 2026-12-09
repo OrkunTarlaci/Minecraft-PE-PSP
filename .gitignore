@@ -8,3 +8,11 @@ PARAM.SFO
 .DS_Store
 .vscode/
 .idea/
+# local backups / test captures
+*.bak
+tools/*_backup.*
+tools/*_backup.bin
+tools/test_*.png
+tools/*_preview.png
+tools/terrain_before_cauldron.png
+tools/default8_orig.png

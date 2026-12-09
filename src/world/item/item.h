@@ -72,6 +72,12 @@ enum {
     ITEM_SLIMEBALL      = 341,
     ITEM_EGG            = 344,
     ITEM_SPAWN_EGG      = 383,
+    ITEM_EMERALD        = 388,
+    ITEM_ENDER_PEARL    = 368,
+    ITEM_BLAZE_ROD      = 369,
+    ITEM_BLAZE_POWDER   = 377,
+    ITEM_EYE_OF_ENDER   = 381,
+    ITEM_FIRE_CHARGE    = 385,
     ITEM_MINECART       = 328,
     ITEM_COMPASS        = 345,
     ITEM_BUCKET         = 325,
@@ -91,6 +97,16 @@ enum {
     ITEM_BEEF_COOKED    = 364,
     ITEM_CHICKEN_RAW    = 365,
     ITEM_CHICKEN_COOKED = 366,
+    ITEM_SADDLE         = 329,
+    ITEM_FISH_RAW       = 349,
+    ITEM_FISH_COOKED    = 350,
+    ITEM_APPLE_GOLD     = 322,   // data 1: enchanted
+    ITEM_GOLD_NUGGET    = 371,
+    ITEM_GLASS_BOTTLE   = 374,
+    ITEM_SPIDER_EYE     = 375,
+    ITEM_MAGMA_CREAM    = 378,
+    ITEM_CAULDRON       = 380,
+    ITEM_FLOWER_POT     = 390,
 
     ITEM_CARROT         = 391,
     ITEM_POTATO         = 392,
@@ -98,11 +114,17 @@ enum {
     ITEM_PUMPKIN_PIE    = 400,
     ITEM_NETHER_BRICK   = 405,
     ITEM_NETHER_QUARTZ  = 406,
+    ITEM_MUTTON_RAW     = 423,
+    ITEM_MUTTON_COOKED  = 424,
     ITEM_CAMERA         = 456,
 
     ITEM_BEETROOT       = 457,
     ITEM_SEEDS_BEETROOT = 458,
-    ITEM_BEETROOT_SOUP  = 459
+    ITEM_BEETROOT_SOUP  = 459,
+    ITEM_SALMON_RAW     = 460,
+    ITEM_CLOWNFISH      = 461,
+    ITEM_PUFFERFISH     = 462,
+    ITEM_SALMON_COOKED  = 463
 };
 
 enum { DYE_WHITE = 15 };

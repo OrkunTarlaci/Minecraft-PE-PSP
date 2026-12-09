@@ -215,7 +215,7 @@ int itemBuildBlockMesh(short id, unsigned char data, ChunkVertex* out) {
     float iz = (id == BLOCK_CACTUS) ? 0.0625f : 0.0f;
 
     float th = (id == BLOCK_TOPSNOW)  ? 0.125f
-             : (isCarpet(id))         ? 0.0625f
+             : (isCarpet(id) || isPlate(id)) ? 0.0625f
              : (id == BLOCK_FARMLAND) ? 0.9375f
              : 1.0f;
     return emitPartialBox(&g_world, 0, 150, 0, id, data,
@@ -268,15 +268,15 @@ int itemBuildFlatMesh(short id, unsigned char data, ChunkVertex* out, int bowSta
         int icon = itemFlatIcon(id, data);
         if (bowStage >= 0) icon = bowStage;
         if (icon < 0) return 0;
-        sx = (icon & 31) * 16.0f;
-        sy = (27 + (icon >> 5)) * 16.0f;
+        sx = (float)FLAT_ICON_X(icon);
+        sy = (float)FLAT_ICON_Y(icon);
         tex_w = 512.0f; tex_h = 512.0f;
     } else {
         int i = getGuiBlockIcon(id, data);
         if (i >= 128) {
             int iconIdx = i - 128;
-            sx = (iconIdx & 31) * 16.0f;
-            sy = (27 + (iconIdx >> 5)) * 16.0f;
+            sx = (float)FLAT_ICON_X(iconIdx);
+            sy = (float)FLAT_ICON_Y(iconIdx);
             tex_w = 512.0f; tex_h = 512.0f;
         } else {
             int col, row; unsigned int t;
@@ -304,8 +304,8 @@ int itemBuildFlatMesh(short id, unsigned char data, ChunkVertex* out, int bowSta
     int ovx0 = 0, ovy0 = 0;
     if (egg) {
         spawnEggColors(data, &eggBase, &eggSpot);
-        ovx0 = (II_SPAWN_EGG_OVERLAY & 31) * 16;
-        ovy0 = (27 + (II_SPAWN_EGG_OVERLAY >> 5)) * 16;
+        ovx0 = FLAT_ICON_X(II_SPAWN_EGG_OVERLAY);
+        ovy0 = FLAT_ICON_Y(II_SPAWN_EGG_OVERLAY);
     }
 
     int n = 0;
@@ -387,7 +387,7 @@ const Texture* itemFlatIconUV(short id, unsigned char data,
         if (!g_haveGuiBlocks) return 0;
         int icon = itemFlatIcon(id, data);
         if (icon < 0) return 0;
-        float sx = (icon & 31) * 16.0f, sy = (27 + (icon >> 5)) * 16.0f;
+        float sx = (float)FLAT_ICON_X(icon), sy = (float)FLAT_ICON_Y(icon);
 
         *u0 = (sx + 0.5f) / 512.0f; *v0 = (sy + 0.5f) / 512.0f;
         *u1 = (sx + 15.5f) / 512.0f; *v1 = (sy + 15.5f) / 512.0f;
@@ -397,7 +397,7 @@ const Texture* itemFlatIconUV(short id, unsigned char data,
     if (i >= 128) {
         if (!g_haveGuiBlocks) return 0;
         int iconIdx = i - 128;
-        float sx = (iconIdx & 31) * 16.0f, sy = (27 + (iconIdx >> 5)) * 16.0f;
+        float sx = (float)FLAT_ICON_X(iconIdx), sy = (float)FLAT_ICON_Y(iconIdx);
         *u0 = (sx + 0.5f) / 512.0f; *v0 = (sy + 0.5f) / 512.0f;
         *u1 = (sx + 15.5f) / 512.0f; *v1 = (sy + 15.5f) / 512.0f;
         return &g_guiBlocks;

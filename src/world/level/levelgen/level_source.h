@@ -4,7 +4,7 @@
 
 struct World;
 
-enum { WORLD_TYPE_OLD = 0, WORLD_TYPE_FLAT = 1, WORLD_TYPE_SKY = 2, WORLD_TYPE_COUNT = 3 };
+enum { WORLD_TYPE_OLD = 0, WORLD_TYPE_FLAT = 1, WORLD_TYPE_SKY = 2, WORLD_TYPE_SKYBLOCK = 3, WORLD_TYPE_COUNT = 4 };
 
 extern bool g_bedrockFog;
 
@@ -28,6 +28,9 @@ public:
     virtual float horizonHeight() const { return 63.0f; }
 
     virtual bool floatingIslands() const { return false; }
+
+    // one starter island in the void (the Nether and the End generate as usual)
+    virtual bool skyblock() const { return false; }
 
     virtual bool genFeatureAllowed(int ) const { return true; }
 

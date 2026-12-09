@@ -1,3 +1,9 @@
+#include "world/entity/entity_types.h"
+#include "world/level/dimension.h"
+#include "client/lang/lang.h"
+#include <math.h>
+#include "world/item/enchant.h"
+#include <stdio.h>
 #include "client/gui/hud.h"
 #include "world/item/bucket_item.h"
 #include "world/item/item.h"
@@ -58,6 +64,7 @@ extern int g_barOnTop;
 
 void hudChatMessage(const char* msg) {
     if (!msg || !*msg) return;
+    msg = langTr(msg);
 
     const float MAX_W = (480.0f - 4.0f - 4.0f * CHAT_S) / CHAT_S;
     const Font* font  = s_chatFont;
@@ -215,6 +222,15 @@ static short guiBlockIcon(short id) {
         case BLOCK_FENCE_GATE: return 59;
         case BLOCK_BED: return 128 + II_TILE_BED;
         case BLOCK_WOOD_SLAB_DOUBLE: return 30;
+        case BLOCK_SOUL_SAND: return 91;
+        case BLOCK_QUARTZ_ORE: return 92;
+        case BLOCK_END_STONE: return 93;
+        case BLOCK_END_PORTAL_FRAME: return 94;
+        case BLOCK_MOB_SPAWNER: return 95;
+        case BLOCK_ENCHANT_TABLE: return 96;
+        case BLOCK_DRAGON_EGG: return 100;
+        case BLOCK_STONE_PLATE: return 98;
+        case BLOCK_WOOD_PLATE: return 99;
         default: return -1;
     }
 }
@@ -343,6 +359,7 @@ int getGuiBlockIcon(short id, unsigned char data) {
          : (id == BLOCK_STONE_BRICKS) ? stoneBrickGuiIcon(data)
          : isWall(id) ? wallGuiIcon(data)
          : isSlab(id) ? slabGuiIcon(id, data)
+         : (id == BLOCK_END_PORTAL_FRAME && (data & 4)) ? 97
          : guiBlockIcon(id);
 }
 
@@ -364,7 +381,7 @@ void drawFlatIcon(int icon, float x, float y, float sizePx, unsigned int tint) {
     if (icon < 0 || !g_haveGuiBlocks) return;
     textureBind(&g_guiBlocks);
     spriteDraw(&g_guiBlocks, x, y, sizePx, sizePx,
-               (icon & 31) * 16.0f, (27 + (icon >> 5)) * 16.0f, 16.0f, 16.0f, tint);
+               (float)FLAT_ICON_X(icon), (float)FLAT_ICON_Y(icon), 16.0f, 16.0f, tint);
 }
 
 void drawBlockIcon(short id, unsigned char data, float x, float y, float sizePx, unsigned int colorTint) {
@@ -395,7 +412,7 @@ void drawBlockIcon(short id, unsigned char data, float x, float y, float sizePx,
 
         float sx, sy, ss;
         if (i < 128) { ss = 32.0f; sx = (i % 10) * 32.0f;         sy = (i / 10) * 32.0f; }
-        else { i -= 128; ss = 16.0f; sx = (i & 31) * 16.0f; sy = (27 + (i >> 5)) * 16.0f; }
+        else { i -= 128; ss = 16.0f; sx = (float)FLAT_ICON_X(i); sy = (float)FLAT_ICON_Y(i); }
 
         if (isWool(id) || isCarpet(id)) colorTint = eggMul(kWoolTint[data & 0xF], colorTint);
         textureBind(&g_guiBlocks);
@@ -479,6 +496,8 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_BOOTS_GOLD: return "Golden Boots";
 
             case ITEM_APPLE: return "Apple";
+            case ITEM_APPLE_GOLD: return data == 1 ? "Enchanted Golden Apple" : "Golden Apple";
+            case ITEM_GOLD_NUGGET: return "Gold Nugget";
             case ITEM_BREAD: return "Bread";
             case ITEM_MUSHROOM_STEW: return "Mushroom Stew";
             case ITEM_PORKCHOP_RAW: return "Raw Porkchop";
@@ -514,6 +533,18 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_PAPER: return "Paper";
             case ITEM_BOOK: return "Book";
             case ITEM_SLIMEBALL: return "Slimeball";
+            case ITEM_SADDLE: return "Saddle";
+            case ITEM_FISH_RAW: return "Raw Fish";
+            case ITEM_FISH_COOKED: return "Cooked Fish";
+            case ITEM_SALMON_RAW: return "Raw Salmon";
+            case ITEM_SALMON_COOKED: return "Cooked Salmon";
+            case ITEM_CLOWNFISH: return "Clownfish";
+            case ITEM_PUFFERFISH: return "Pufferfish";
+            case ITEM_MUTTON_RAW: return "Raw Mutton";
+            case ITEM_MUTTON_COOKED: return "Cooked Mutton";
+            case ITEM_GLASS_BOTTLE: return "Glass Bottle";
+            case ITEM_SPIDER_EYE: return "Spider Eye";
+            case ITEM_MAGMA_CREAM: return "Magma Cream";
             case ITEM_GLOWSTONE_DUST: return "Glowstone Dust";
             case ITEM_REDSTONE: return "Redstone";
             case ITEM_MINECART: return "Minecart";
@@ -526,8 +557,16 @@ const char* getBlockName(short id, unsigned char data) {
                      : (data == BUCKET_MILK)          ? "Milk"
                                                       : "Bucket";
             case ITEM_CAKE: return "Cake";
+            case ITEM_CAULDRON: return "Cauldron";
+            case ITEM_FLOWER_POT: return "Flower Pot";
             case ITEM_NETHER_BRICK: return "Nether Brick";
             case ITEM_NETHER_QUARTZ: return "Nether Quartz";
+            case ITEM_EMERALD: return "Emerald";
+            case ITEM_ENDER_PEARL: return "Ender Pearl";
+            case ITEM_BLAZE_ROD: return "Blaze Rod";
+            case ITEM_BLAZE_POWDER: return "Blaze Powder";
+            case ITEM_EYE_OF_ENDER: return "Eye of Ender";
+            case ITEM_FIRE_CHARGE: return "Fire Charge";
             case ITEM_ARROW: return "Arrow";
             case ITEM_EGG: return "Egg";
             case ITEM_SNOWBALL: return "Snowball";
@@ -553,6 +592,29 @@ const char* getBlockName(short id, unsigned char data) {
                     case 34: return "Spawn Skeleton";
                     case 35: return "Spawn Spider";
                     case 36: return "Spawn Zombie Pigman";
+                    case 15: return "Spawn Villager";
+                    case 20: return "Spawn Iron Golem";
+                    case 43: return "Spawn Blaze";
+                    case 14: return "Spawn Wolf";
+                    case 38: return "Spawn Enderman";
+                    case 37: return "Spawn Slime";
+                    case 42: return "Spawn Magma Cube";
+                    case 48: return "Spawn Wither Skeleton";
+                    case 44: return "Spawn Zombie Villager";
+                    case 45: return "Spawn Witch";
+                    case 39: return "Spawn Silverfish";
+                    case 22: return "Spawn Ocelot";
+                    case 75: return "Spawn Cat";
+                    case 21: return "Spawn Snow Golem";
+                    case 23: return "Spawn Horse";
+                    case 24: return "Spawn Donkey";
+                    case 25: return "Spawn Mule";
+                    case 17: return "Spawn Squid";
+                    case 112: return "Spawn Cod";
+                    case 109: return "Spawn Salmon";
+                    case 108: return "Spawn Pufferfish";
+                    case 111: return "Spawn Tropical Fish";
+                    case 31: return "Spawn Dolphin";
                     default: return "Spawn Egg";
                 }
             case ITEM_BED_ITEM: return "Bed";
@@ -596,6 +658,8 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_TORCH: return "Torch";
         case BLOCK_BED: return "Bed";
         case BLOCK_CAKE: return "Cake";
+        case BLOCK_CAULDRON: return "Cauldron";
+        case BLOCK_FLOWER_POT: return "Flower Pot";
         case BLOCK_CLAY: return "Clay";
         case BLOCK_SANDSTONE:
             switch (data) {
@@ -617,6 +681,13 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_RAIL: return "Rail";
         case BLOCK_GOLDEN_RAIL: return "Powered Rail";
         case BLOCK_NETHERRACK: return "Netherrack";
+        case BLOCK_SOUL_SAND: return "Soul Sand";
+        case BLOCK_QUARTZ_ORE: return "Nether Quartz Ore";
+        case BLOCK_END_STONE: return "End Stone";
+        case BLOCK_DRAGON_EGG: return "Dragon Egg";
+        case BLOCK_END_PORTAL_FRAME: return "End Portal Frame";
+        case BLOCK_ENCHANT_TABLE: return "Enchanting Table";
+        case BLOCK_PORTAL: return "Portal";
         case BLOCK_STAIRS_COBBLESTONE: return "Cobblestone Stairs";
         case BLOCK_STAIRS_PLANKS: return "Oak Stairs";
         case BLOCK_STAIRS_SPRUCE: return "Spruce Stairs";
@@ -684,6 +755,7 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_FENCE_GATE: return "Fence Gate";
 
         case BLOCK_GLOWSTONE: return "Glowstone";
+        case BLOCK_MOB_SPAWNER: return "Monster Spawner";
         case BLOCK_NETHER_REACTOR: return "Nether Reactor Core";
         case BLOCK_WOOL: {
             switch (data & 0xF) {
@@ -717,6 +789,8 @@ const char* getBlockName(short id, unsigned char data) {
             return kCarpetName[data & 0xF];
         }
 
+        case BLOCK_STONE_PLATE: return "Stone Pressure Plate";
+        case BLOCK_WOOD_PLATE: return "Wooden Pressure Plate";
         case BLOCK_SPONGE: return "Sponge";
         case BLOCK_HAY_BLOCK: return "Hay Bale";
         case BLOCK_BOOKSHELF: return "Bookshelf";
@@ -804,6 +878,8 @@ const char* getBlockDescription(short id, unsigned char data) {
                 return "Gives the user 1.5 Armor when worn.";
 
             case ITEM_APPLE: return "Restores health, and can be crafted into a golden apple.";
+            case ITEM_APPLE_GOLD: return data == 1 ? "Regeneration, four extra hearts, resistance and fire resistance." : "Regeneration and two extra hearts for two minutes.";
+            case ITEM_GOLD_NUGGET: return "Nine make a gold ingot. Eight around an apple make a golden apple.";
             case ITEM_BREAD: return "Restores 2.5 Hearts.";
             case ITEM_MUSHROOM_STEW: return "Restores 5 hearts.";
             case ITEM_PORKCHOP_RAW: return "Collected by killing a pig, and can be cooked in a furnace. Restores health.";
@@ -845,8 +921,16 @@ const char* getBlockDescription(short id, unsigned char data) {
             case ITEM_SUGAR: return "Used in the cake recipe.";
             case ITEM_BUCKET: return "Used to hold and transport water, lava and milk.";
             case ITEM_CAKE: return "Restores 1.5 Hearts. Can be used 6 times.";
+            case ITEM_CAULDRON: return "Holds water. Fill it with a water bucket, take it out with a glass bottle.";
+            case ITEM_FLOWER_POT: return "Plant a flower, sapling, mushroom, cactus or fern in it.";
             case ITEM_NETHER_BRICK: return "Used to form blocks of Nether bricks.";
             case ITEM_NETHER_QUARTZ: return "Quartz from the Nether, used to create Blocks of Quartz.";
+            case ITEM_EMERALD: return "The money of the villagers. Use a villager to trade.";
+            case ITEM_ENDER_PEARL: return "Throw it to teleport where it lands.";
+            case ITEM_BLAZE_ROD: return "Dropped by Blazes. Craft it into Blaze Powder.";
+            case ITEM_BLAZE_POWDER: return "Mix it with an Ender Pearl to make an Eye of Ender.";
+            case ITEM_EYE_OF_ENDER: return "Throw it to find the End portal, place it in the portal frame.";
+            case ITEM_FIRE_CHARGE: return "A Blaze's fireball.";
             case ITEM_ARROW: return "Used as ammunition for bows.";
             case ITEM_EGG: return "Dropped randomly by chickens, and can be crafted into food items.";
             case ITEM_SNOWBALL: return "Collected by digging snow, and can be thrown.";
@@ -880,6 +964,8 @@ const char* getBlockDescription(short id, unsigned char data) {
         case BLOCK_TORCH: return "Used to create light. Torches also melt snow and ice.";
         case BLOCK_BED: return "Used to sleep until dawn. Changes your spawn point to the bed's position.";
         case BLOCK_CAKE: return "Restores 1.5 Hearts. Can be used 6 times.";
+        case BLOCK_DRAGON_EGG: return "A trophy left behind by the Ender Dragon. Teleports away when touched.";
+        case BLOCK_ENCHANT_TABLE: return "Spend levels and lapis lazuli to enchant tools, weapons and armor. Bookshelves around it give stronger offers.";
         case BLOCK_CLAY: return "Can be baked into bricks in a furnace.";
         case BLOCK_SANDSTONE: return "Used as a building material.";
         case BLOCK_SAND: return "Collected using a shovel. Can be smelted into glass using the furnace. Is affected by gravity if there is no other tile underneath it.";
@@ -921,6 +1007,8 @@ const char* getBlockDescription(short id, unsigned char data) {
         case BLOCK_NETHER_REACTOR: return "Core of the Nether Reactor";
         case BLOCK_WOOL: return "Collected from sheep, and can be colored with dyes.";
         case BLOCK_CARPET: return "A thin layer of wool. Place it on top of a block.";
+        case BLOCK_STONE_PLATE: return "Pressed by players and mobs. Sets off TNT under it and opens doors beside it.";
+        case BLOCK_WOOD_PLATE: return "Pressed by anything that lands on it. Opens the doors beside it.";
 
         case BLOCK_SPONGE: return "Used as decoration.";
 
@@ -977,6 +1065,15 @@ void drawGuiItem(Font& font, const ItemInstance& item, float x, float y, float s
                  unsigned int tint , bool showCount ) {
     if (item.isNull()) return;
     drawBlockIcon(item.id, (unsigned char)(item.data < 0 ? 0 : item.data), x, y, sizePx, tint);
+    if (item.ench || (item.id == ITEM_APPLE_GOLD && item.data == 1)) {
+        // enchantment glint: the icon again, added on top in a pulsing purple
+        float ph = gameSeconds() * 3.0f;
+        int a = 70 + (int)(60.0f * (0.5f + 0.5f * sinf(ph)));
+        sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0, 0xFFFFFFFF);
+        drawBlockIcon(item.id, (unsigned char)(item.data < 0 ? 0 : item.data), x, y, sizePx,
+                      ((unsigned int)a << 24) | 0x00FF50A0u);
+        sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+    }
     if (showCount && item.count > 1) drawStackCount(font, item.count, x, y, sizePx);
     drawDurabilityBar(item.id, item.data, x, y, sizePx);
 }
@@ -1008,7 +1105,7 @@ void hotbarDraw(MenuState& s) {
         }
     }
 
-    const bool screenUp = g_invOpen || g_chestOpen || g_furnaceOpen ||
+    const bool screenUp = g_invOpen || g_chestOpen || g_furnaceOpen || g_enchOpen || g_tradeOpen ||
                           g_craftOpen || g_armorOpen || g_paused;
 
     if (screenUp) s_lastSlotChange = gameSeconds();
@@ -1097,13 +1194,13 @@ void hotbarDraw(MenuState& s) {
 
         const float armorW = 9.0f * step + hs;
         int armorVal = g_level.player->getArmorValue();
-        float hx0, hy, armorX, armorY, airX, airY;
+        float hx0, hy, armorX, armorY, airX, airY, foodX, foodY;
         if (!g_barOnTop) {
+            // hearts and armour on the left, hunger and air on the right
             hx0    = 2.0f * sts;                               hy     = 2.0f * sts;
-            armorX = 480.0f - 2.0f * sts - armorW;             armorY = hy;
-            airX   = armorX;                                   airY   = hy + 10.0f * sts;
-
-            if (armorVal <= 0) airY = armorY;
+            foodX  = 480.0f - 2.0f * sts - armorW;             foodY  = hy;
+            armorX = hx0;                                      armorY = hy + 10.0f * sts;
+            airX   = foodX;                                    airY   = hy + 10.0f * sts;
         } else {
             const float barW = 20.0f * HUD_N * HB_S;
             const float barX = (480.0f - barW) * 0.5f;
@@ -1115,9 +1212,9 @@ void hotbarDraw(MenuState& s) {
 
             const float rightX = barX + barW - armorW + POKE;
             hx0    = barX - POKE;                              hy     = row1;
-            armorX = rightX;                                   armorY = row1;
-            airX   = rightX;
-            airY   = (armorVal > 0) ? row2 : row1;
+            foodX  = rightX;                                   foodY  = row1;
+            armorX = hx0;                                      armorY = row2;
+            airX   = rightX;                                   airY   = row2;
         }
         textureBind(&s.guiAtlas);
         for (int i = 0; i < hearts; i++) {
@@ -1132,8 +1229,46 @@ void hotbarDraw(MenuState& s) {
                 if (ip2 < oldHp)       spriteDraw(&s.guiAtlas, hx, hyj, hs, hs, GA_ICONS_X + 70, 0 + GA_ICONS_Y, 9, 9, HUD_WHITE);
                 else if (ip2 == oldHp) spriteDraw(&s.guiAtlas, hx, hyj, hs, hs, GA_ICONS_X + 79, 0 + GA_ICONS_Y, 9, 9, HUD_WHITE);
             }
+            if (g_level.player->poisonTicks > 0) {
+                if (hp >= (i + 1) * 2)   spriteDraw(&s.guiAtlas, hx, hyj, hs, hs, 184, 60, 9, 9, HUD_WHITE);
+                else if (hp == i * 2 + 1) spriteDraw(&s.guiAtlas, hx, hyj, hs, hs, 193, 60, 9, 9, HUD_WHITE);
+            } else {
             if (hp >= (i + 1) * 2)   spriteDraw(&s.guiAtlas, hx, hyj, hs, hs, GA_ICONS_X + 52, 0 + GA_ICONS_Y, 9, 9, HUD_WHITE);
             else if (hp == i * 2 + 1) spriteDraw(&s.guiAtlas, hx, hyj, hs, hs, GA_ICONS_X + 61, 0 + GA_ICONS_Y, 9, 9, HUD_WHITE);
+            }
+        }
+
+        // absorption (golden apple): golden hearts after the red ones, or a row
+        // above the armour when the bars sit over the hotbar
+        {
+            const int ab = g_level.player->absorbHp;
+            const int n = (ab + 1) / 2;
+            const float ax0 = g_barOnTop ? hx0 : hx0 + hearts * step;
+            const float ay  = g_barOnTop ? armorY - hs - 2.0f : hy;
+            for (int i = 0; i < n; i++) {
+                const float ax = ax0 + i * step;
+                spriteDraw(&s.guiAtlas, ax, ay, hs, hs, GA_ICONS_X + 16.0f, 0 + GA_ICONS_Y, 9, 9, HUD_WHITE);
+                if (ab >= (i + 1) * 2) spriteDraw(&s.guiAtlas, ax, ay, hs, hs, 202, 60, 9, 9, HUD_WHITE);
+                else                   spriteDraw(&s.guiAtlas, ax, ay, hs, hs, 211, 60, 9, 9, HUD_WHITE);
+            }
+        }
+
+        // hunger: ten shanks, filled from the right, shaking once saturation is gone
+        {
+            const int food = g_level.player->foodLevel;
+            const bool hungry = g_level.player->hungerTicks > 0;
+            const float bgU = hungry ? 238.0f : 184.0f;
+            const float fullU = hungry ? 220.0f : 202.0f, halfU = hungry ? 229.0f : 211.0f;
+            const bool shake = g_level.player->foodSaturation <= 0.0f &&
+                               (g_cloudTicks % (food * 3 + 1)) == 0;
+            for (int i = 0; i < 10; i++) {
+                float fx = foodX + (9 - i) * step;
+                float fy = foodY;
+                if (shake) fy += (float)((((i * 7 + g_cloudTicks) * 1103515245) >> 16) % 3 - 1) * sts;
+                spriteDraw(&s.guiAtlas, fx, fy, hs, hs, bgU, 50, 9, 9, HUD_WHITE);
+                if (i * 2 + 1 < food)       spriteDraw(&s.guiAtlas, fx, fy, hs, hs, fullU, 50, 9, 9, HUD_WHITE);
+                else if (i * 2 + 1 == food) spriteDraw(&s.guiAtlas, fx, fy, hs, hs, halfU, 50, 9, 9, HUD_WHITE);
+            }
         }
 
         {
@@ -1152,14 +1287,68 @@ void hotbarDraw(MenuState& s) {
             int full    = (int)ceilf((air - 2) * 10.0f / 300.0f); if (full < 0) full = 0;
             int partial = (int)ceilf(air * 10.0f / 300.0f) - full;
             for (int i = 0; i < 10; i++) {
-                float ax = airX + i * step;
+                float ax = airX + (9 - i) * step;
                 if (i < full)                        spriteDraw(&s.guiAtlas, ax, airY, hs, hs, GA_ICONS_X + 16, 18 + GA_ICONS_Y, 9, 9, HUD_WHITE);
                 else if (i == full && partial > 0)   spriteDraw(&s.guiAtlas, ax, airY, hs, hs, GA_ICONS_X + 25, 18 + GA_ICONS_Y, 9, 9, HUD_WHITE);
             }
         }
+
+        // experience bar along the top of the hotbar, level number above it
+        {
+            const float xbW = 20.0f * HUD_N * HB_S + 2.0f * HB_S;
+            const float xbX = (480.0f - xbW) * 0.5f;
+            const float xbH = g_barOnTop ? 2.0f : 3.0f;
+            const float xbY = HUD_HOTBAR_TOP - xbH - 1.0f;
+            float prog = g_level.player->xpProgress;
+            if (prog < 0.0f) prog = 0.0f; if (prog > 1.0f) prog = 1.0f;
+            guiFill(xbX, xbY, xbW, xbH, 0xC0101010u);
+            if (prog > 0.0f) guiFill(xbX, xbY, xbW * prog, xbH, 0xFF20E080u);
+            const int lvl = g_level.player->xpLevel;
+            if (lvl > 0 && s.haveFont) {
+                char buf[12];
+                snprintf(buf, sizeof(buf), "%d", lvl);
+                const float sc = 1.0f;
+                float tw = fontTextWidth(&s.font, buf) * sc;
+                float tx = 240.0f - tw * 0.5f, ty = xbY - 9.0f * sc;
+                fontDrawText(&s.font, tx + 1, ty, buf, 0xFF000000u, sc);
+                fontDrawText(&s.font, tx - 1, ty, buf, 0xFF000000u, sc);
+                fontDrawText(&s.font, tx, ty + 1, buf, 0xFF000000u, sc);
+                fontDrawText(&s.font, tx, ty - 1, buf, 0xFF000000u, sc);
+                fontDrawText(&s.font, tx, ty, buf, 0xFF20FF80u, sc);
+            }
+            textureBind(&s.guiAtlas);
+        }
     }
 
     if (s.haveFont) s_chatFont = &s.font;
+    // Ender Dragon health bar (Java's boss bar: name and a 182 wide pink bar)
+    if (!screenUp && s.haveFont && g_level.player && dimIsEnd()) {
+        Mob* boss = 0;
+        for (size_t i = 0; i < g_level.entities.size(); i++) {
+            Entity* e = g_level.entities[i];
+            if (e && !e->removed && e->getEntityTypeId() == EntityTypes::IdEnderDragon) {
+                const float dx = e->x - g_level.player->x, dz = e->z - g_level.player->z;
+                if (dx * dx + dz * dz < 192.0f * 192.0f) boss = (Mob*)e;
+                break;
+            }
+        }
+        if (boss) {
+            const float bw = 182.0f, bh = 5.0f, bx = 240.0f - bw * 0.5f;
+            const float by = (g_barOnTop ? 4.0f : 22.0f) + 10.0f;
+            int hp = boss->health; if (hp < 0) hp = 0;
+            const float fill = bw * hp / (float)boss->getMaxHealth();
+            guiFill(bx - 1.0f, by - 1.0f, bw + 2.0f, bh + 2.0f, 0xC0000000u);
+            guiFill(bx, by, bw, bh, 0xFF4A0F52u);
+            if (fill > 0.0f) {
+                guiFill(bx, by, fill, bh, 0xFFE040E8u);
+                guiFill(bx, by, fill, 1.0f, 0xFFFF9CFFu);
+            }
+            const char* name = "Ender Dragon";
+            const int tw = fontTextWidth(&s.font, name);
+            fontDrawTextShadow(&s.font, 240.0f - tw * 0.5f, by - 10.0f, name, 0xFFFFFFFFu, 1.0f);
+        }
+    }
+
     if (!screenUp && s.haveFont) {
         float now = gameSeconds();
         float ly = HUD_HOTBAR_TOP - 14.0f;
@@ -1216,6 +1405,15 @@ void hotbarDraw(MenuState& s) {
             }
             unsigned int color = 0x00FFFFFF | (alpha << 24);
             fontDrawTextShadow(&s.font, textX, textY, name, color, scale);
+            // enchanted items list their enchantments above the name, in aqua
+            ItemInstance* selIt = g_level.player ? g_level.player->inventory->getSelected() : nullptr;
+            if (selIt && !selIt->isNull() && selIt->ench) {
+                char eb[64];
+                enchDescribe(*selIt, eb, sizeof(eb));
+                int ew = fontTextWidth(&s.font, eb);
+                fontDrawTextShadow(&s.font, 240.0f - (ew * scale) * 0.5f, textY - 10.0f * scale, eb,
+                                   0x00FFFF55u | (alpha << 24), scale);
+            }
         }
     }
 }
@@ -1315,7 +1513,7 @@ void gameHintsDraw(MenuState& s) {
     extern bool g_photoPending;
     if (g_photoPending) return;
     extern bool g_paused, g_deadScreen, g_optionsOpen;
-    if (g_paused || g_deadScreen || g_signEditing) return;
+    if (g_paused || g_deadScreen || g_signEditing || g_creditsOpen) return;
 
     if (g_optionsOpen) { menuHintsDraw(s); return; }
 
@@ -1325,7 +1523,7 @@ void gameHintsDraw(MenuState& s) {
     float hintsY = HUD_HINTS_Y;
 
     float hintBase = g_hudOpacity;
-    if ((g_furnaceOpen || g_chestOpen || g_armorOpen || g_craftOpen || g_invOpen) &&
+    if ((g_furnaceOpen || g_enchOpen || g_tradeOpen || g_chestOpen || g_armorOpen || g_craftOpen || g_invOpen) &&
         hintBase < HINT_MENU_FLOOR)
         hintBase = HINT_MENU_FLOOR;
     HudAlpha hintAlpha(hudAlphaFor(hintBase));
@@ -1337,7 +1535,7 @@ void gameHintsDraw(MenuState& s) {
     }
 
     extern int g_hideGui;
-    if (g_hideGui && !g_furnaceOpen && !g_chestOpen && !g_armorOpen && !g_craftOpen)
+    if (g_hideGui && !g_furnaceOpen && !g_enchOpen && !g_tradeOpen && !g_chestOpen && !g_armorOpen && !g_craftOpen)
         return;
 
     if (g_furnaceOpen) {
@@ -1357,6 +1555,14 @@ void gameHintsDraw(MenuState& s) {
             }
         }
         h[n++] = menuFaceHint(false, "Exit");
+    } else if (g_tradeOpen) {
+        h[n++] = menuFaceHint(true, "Trade");
+        h[n++] = (ButtonHint){ BTN_ICON_LEFT, PSP_CTRL_LEFT, "Previous" };
+        h[n++] = (ButtonHint){ BTN_ICON_RIGHT, PSP_CTRL_RIGHT, "Next" };
+        h[n++] = menuFaceHint(false, "Exit");
+    } else if (g_enchOpen) {
+        h[n++] = menuFaceHint(true, enchantFocusIsOffers() ? "Enchant" : "Select");
+        h[n++] = menuFaceHint(false, enchantFocusIsOffers() ? "Back" : "Exit");
     } else if (g_chestOpen) {
 
         bool take = chestCursorOnChest();
@@ -1406,6 +1612,10 @@ void gameHintsDraw(MenuState& s) {
 
         if (g_level.player->riding) n += hudHint(&h[n], PSP_CTRL_START, "Exit");
         if (g_level.player->isInWaterQuiet()) n += hudHint(&h[n], PSP_CTRL_START, "Swim Up");
+        else if (!g_level.player->riding) {
+
+            if (gameModeVillagerAhead()) n += hudHint(&h[n], PSP_CTRL_START, "Trade");
+        }
         if (!g_level.player->inventory->isCreative())
             n += hudHint(&h[n], ACT_CRAFT, "Crafting");
         n += hudHint(&h[n], ACT_INVENTORY, "Inventory");

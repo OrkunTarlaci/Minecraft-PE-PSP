@@ -19,6 +19,7 @@ void treeBasic(World* w, Random& random, int x, int y, int z,
                int minHeight, unsigned char leafData, unsigned char logData);
 
 void treeOak(World* w, Random& random, int x, int y, int z);
+void treeSwamp(World* w, Random& random, int x, int y, int z);
 void treeBirch(World* w, Random& random, int x, int y, int z);
 void treeSpruce(World* w, Random& random, int x, int y, int z);
 void treePine(World* w, Random& random, int x, int y, int z);

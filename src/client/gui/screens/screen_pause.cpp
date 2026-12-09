@@ -10,6 +10,8 @@
 #include "gpu/sprite.h"
 #include "platform/audio/sound.h"
 #include "gpu/gui_atlas.h"
+#include "client/gui/hud.h"
+#include "client/achievement/achievements.h"
 
 bool g_paused        = false;
 int  g_pauseSel      = 0;
@@ -17,16 +19,19 @@ int  g_thirdPerson   = 0;
 bool g_quitConfirm   = false;
 int  g_quitConfirmSel = 1;
 bool g_optionsOpen   = false;
+bool g_achOpen = false;
+static int  s_achSel  = 0;
+static const int ACH_COLS = 9;
 
 static const char* const kPauseButtons[] = {
-    "Back to game", "Options", "Save", "Quit to title",
+    "Back to game", "Achievements", "Options", "Save", "Save and quit",
 };
 static const int PAUSE_BUTTONS = (int)(sizeof(kPauseButtons) / sizeof(kPauseButtons[0]));
 
 static const float PAUSE_V2    = VW / 20.0f;
 static const float PAUSE_BTN_W = 8.0f * PAUSE_V2;
 static const float PAUSE_BTN_H = 20.0f;
-static const float PAUSE_PITCH = 25.0f;
+static const float PAUSE_PITCH = 22.0f;
 static const float PAUSE_BTN_Y = 24.0f;
 static const float PAUSE_LIST_W = 8.0f * PAUSE_V2;
 static const float PAUSE_LIST_X = VW - PAUSE_LIST_W - PAUSE_V2;
@@ -63,6 +68,20 @@ struct PauseScreen : Screen {
 
 void PauseScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int ) {
 
+    if (g_achOpen) {
+        const int before = s_achSel;
+        if ((pressed & PSP_CTRL_LEFT)  && s_achSel % ACH_COLS > 0) s_achSel--;
+        if ((pressed & PSP_CTRL_RIGHT) && s_achSel % ACH_COLS < ACH_COLS - 1 && s_achSel + 1 < ACH_COUNT) s_achSel++;
+        if ((pressed & PSP_CTRL_UP)    && s_achSel >= ACH_COLS) s_achSel -= ACH_COLS;
+        if ((pressed & PSP_CTRL_DOWN)  && s_achSel + ACH_COLS < ACH_COUNT) s_achSel += ACH_COLS;
+        if (s_achSel != before) soundPlay("random.click", 1.0f, 1.0f);
+        if (pressed & (PSP_CTRL_CIRCLE | PSP_CTRL_SELECT)) {
+            soundPlay("random.click", 1.0f, 1.0f);
+            g_achOpen = false;
+        }
+        return;
+    }
+
     if (g_quitConfirm) {
         int before = g_quitConfirmSel;
         if (pressed & PSP_CTRL_LEFT)  g_quitConfirmSel = 0;
@@ -92,13 +111,16 @@ void PauseScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int )
         soundPlay("random.click", 1.0f, 1.0f);
         switch (g_pauseSel) {
             case 0: g_paused = false; break;
-            case 1:
+            case 1: g_achOpen = true; break;
+            case 2:
 
                 g_optionsOpen = true;
                 g_paused = false;
                 break;
-            case 2: g_saveRequested = true; g_paused = false; break;
-            case 3: g_quitConfirm = true; g_quitConfirmSel = 1; break;
+            case 3: g_saveRequested = true; g_paused = false; break;
+            // As in Minecraft: leaving always saves first (render.cpp quits
+            // to the title screen once the save is written).
+            case 4: g_saveRequested = true; g_quitAfterSave = true; g_paused = false; break;
         }
     }
     if (pressed & PSP_CTRL_TRIANGLE) {
@@ -120,8 +142,56 @@ void guiTButtonLabel(MenuState& s, float x, float y, float w, float h,
 
     unsigned int col = !active ? GUI_DISABLED : hovered ? 0xFFA0FFFFu : 0xFFE0E0E0u;
     float lw = fontTextWidth(&s.font, label) * scale;
+    // shrink a label that would spill over the button's edges
+    const float room = w * UI_SCALE - 4.0f;
+    if (lw > room && lw > 0.0f) { scale *= room / lw; lw = room; }
     fontDrawTextShadow(&s.font, x * UI_SCALE + (w * UI_SCALE - lw) / 2.0f,
                        (y + h / 2.0f) * UI_SCALE - 4.0f * scale, label, col, scale);
+}
+
+// Achievement list: a grid of icons, earned ones lit, with the selected
+// one's name and how to earn it underneath.
+static void drawAchievements(MenuState& s) {
+    Font& font = s.font;
+    drawRect(0.0f, 0.0f, 480.0f, 272.0f, 0xC0000000u);
+    if (s.haveFont) {
+        char title[48];
+        snprintf(title, sizeof(title), "Achievements  %d/%d", achUnlockedCount(), (int)ACH_COUNT);
+        float tw = fontTextWidth(&font, title) * UI_SCALE;
+        fontDrawTextShadow(&font, (480.0f - tw) / 2.0f, 10.0f, title, 0xFFFFFFFFu, UI_SCALE);
+    }
+    const float cell = 22.0f;
+    const float gx = (VW - ACH_COLS * cell) / 2.0f, gy = 22.0f;
+    for (int i = 0; i < ACH_COUNT; i++) {
+        float cx = gx + (i % ACH_COLS) * cell, cy = gy + (i / ACH_COLS) * cell;
+        const bool have = achHas(i);
+        if (s.haveGui) {
+            textureBind(&s.guiAtlas);
+            spriteDraw(&s.guiAtlas, G(cx), G(cy), G(cell), G(cell), GA_SLOT_BG,
+                       have ? 0xFF60C060u : 0xFF808080u);
+        }
+        const AchInfo& a = achInfo(i);
+        ItemInstance icon(a.iconId, 1, a.iconData);
+        drawGuiItem(font, icon, G(cx + 3.0f), G(cy + 3.0f), G(16.0f),
+                    have ? 0xFFFFFFFFu : 0xFF505050u, false);
+    }
+    if (s.haveGui) {
+        float cx = gx + (s_achSel % ACH_COLS) * cell, cy = gy + (s_achSel / ACH_COLS) * cell;
+        textureBind(&s.guiAtlas);
+        spriteDraw(&s.guiAtlas, G(cx - 2), G(cy - 2), G(cell + 4), G(cell + 5), GA_SEL_FRAME, WHITE);
+    }
+    if (s.haveFont) {
+        const AchInfo& a = achInfo(s_achSel);
+        const bool have = achHas(s_achSel);
+        const float ty = G(gy + 3 * cell + 8.0f);
+        fontDrawTextShadow(&font, G(gx), ty, a.name, have ? 0xFF20FFFFu : 0xFFA0A0A0u, UI_SCALE);
+        fontDrawTextShadow(&font, G(gx), ty + 20.0f, have ? "Unlocked" : "Locked",
+                           have ? 0xFF40E040u : 0xFF6060C0u, 1.0f);
+        fontDrawTextWrapped(&font, G(gx), ty + 34.0f, a.desc, 0xFFE0E0E0u, 1.0f, ACH_COLS * cell * UI_SCALE);
+    }
+    ButtonHint h[1];
+    h[0] = menuFaceHint(false, "Back");
+    buttonHintsDraw(s, h, 1);
 }
 
 void PauseScreen::renderContent(MenuState& s) {
@@ -129,6 +199,7 @@ void PauseScreen::renderContent(MenuState& s) {
     bool haveGui = s.haveGui;
 
     sceGuDisable(GU_DEPTH_TEST);
+    if (g_achOpen) { drawAchievements(s); sceGuEnable(GU_DEPTH_TEST); return; }
 
     if (haveGui && haveFont) {
 

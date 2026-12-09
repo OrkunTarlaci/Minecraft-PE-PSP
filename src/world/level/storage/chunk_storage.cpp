@@ -74,6 +74,7 @@ static char s_dir[256];
 static bool s_haveDir = false;
 
 static unsigned char* s_payload = 0;
+static void chunkStorageFreeZ();
 
 static inline int regionOf(int c) { return c >> 5; }
 
@@ -163,6 +164,7 @@ void chunkStorageShutdown() {
     s_next = 0;
     s_haveDir = false;
     free(s_payload); s_payload = 0;
+    chunkStorageFreeZ();
 }
 
 void chunkStorageDropOpenFiles() {
@@ -189,6 +191,78 @@ static unsigned char* payload() {
     return s_payload;
 }
 
+// --- Compressed records -----------------------------------------------------
+// A raw record is ~86KB. That was fine for a fixed 16x16-chunk world, but an
+// infinite one keeps every chunk the player has ever passed, so chunks outside
+// the original 0..15 square are stored zlib-compressed (typically ~8-15KB):
+//
+//   "MPSZ" | u32 rawLen (LE) | zlib stream of the raw record
+//
+// Chunks inside 0..15 stay raw so chunks.dat still opens in MCPE and in older
+// MCPSP builds. A raw record can never be mistaken for a compressed one: it is
+// always CH_RECORD bytes (or the bare MCPE layout) and starts with the y=0..3
+// block ids of column 0, which are never 'M','P','S','Z' in a real world.
+// Small zlib windows keep deflate's working memory near 32KB on the PSP.
+#include <zlib.h>
+
+static const char CH_ZMAGIC[4] = { 'M', 'P', 'S', 'Z' };
+static const int  CH_ZHDR = 8;
+static const int  Z_WBITS = 12, Z_MEMLEVEL = 5;
+
+static unsigned char* s_zbuf = 0;
+static int            s_zcap = 0;
+
+static void chunkStorageFreeZ() { free(s_zbuf); s_zbuf = 0; s_zcap = 0; }
+
+static inline bool chunkStoredRaw(int cx, int cz) {
+    return cx >= 0 && cz >= 0 && cx < 16 && cz < 16;
+}
+
+// Compresses buf[0..n) into s_zbuf; returns the record length or 0 on failure.
+static int chunkCompress(const unsigned char* buf, int n) {
+    const int cap = CH_ZHDR + (int)compressBound((uLong)n);
+    if (s_zcap < cap) {
+        free(s_zbuf);
+        s_zbuf = (unsigned char*)malloc(cap);
+        s_zcap = s_zbuf ? cap : 0;
+        if (!s_zbuf) return 0;
+    }
+    z_stream zs; memset(&zs, 0, sizeof(zs));
+    if (deflateInit2(&zs, Z_BEST_SPEED, Z_DEFLATED, Z_WBITS, Z_MEMLEVEL, Z_DEFAULT_STRATEGY) != Z_OK)
+        return 0;
+    zs.next_in = (Bytef*)buf;            zs.avail_in = (uInt)n;
+    zs.next_out = s_zbuf + CH_ZHDR;      zs.avail_out = (uInt)(cap - CH_ZHDR);
+    const int rc = deflate(&zs, Z_FINISH);
+    const int out = (int)zs.total_out;
+    deflateEnd(&zs);
+    if (rc != Z_STREAM_END) return 0;
+    memcpy(s_zbuf, CH_ZMAGIC, 4);
+    for (int i = 0; i < 4; i++) s_zbuf[4 + i] = (unsigned char)((unsigned int)n >> (i * 8));
+    return CH_ZHDR + out;
+}
+
+// If buf holds a compressed record, replaces it with the inflated one (new[]'d,
+// like RegionFile::readChunk's) and returns true; false on corruption.
+static bool chunkMaybeInflate(unsigned char** buf, int* len) {
+    if (*len < CH_ZHDR || *len >= CH_RECORD || memcmp(*buf, CH_ZMAGIC, 4) != 0) return true;
+    unsigned int raw = 0;
+    for (int i = 0; i < 4; i++) raw |= (unsigned int)(*buf)[4 + i] << (i * 8);
+    if (raw == 0 || raw > (unsigned int)CH_RECORD) return false;
+    unsigned char* out = new (std::nothrow) unsigned char[raw];
+    if (!out) return false;
+    z_stream zs; memset(&zs, 0, sizeof(zs));
+    if (inflateInit2(&zs, Z_WBITS) != Z_OK) { delete[] out; return false; }
+    zs.next_in = *buf + CH_ZHDR;   zs.avail_in = (uInt)(*len - CH_ZHDR);
+    zs.next_out = out;             zs.avail_out = raw;
+    const int rc = inflate(&zs, Z_FINISH);
+    const bool ok = rc == Z_STREAM_END && zs.total_out == raw;
+    inflateEnd(&zs);
+    if (!ok) { delete[] out; return false; }
+    delete[] *buf;
+    *buf = out; *len = (int)raw;
+    return true;
+}
+
 bool chunkStorageLoad(World* w, int cx, int cz, bool* outGotLight, bool* outPopulated) {
     if (outGotLight) *outGotLight = true;
     if (outPopulated) *outPopulated = true;
@@ -200,6 +274,12 @@ bool chunkStorageLoad(World* w, int cx, int cz, bool* outGotLight, bool* outPopu
     unsigned char* buf = NULL;
     int len = 0;
     if (!rf->readChunk(cx & 31, cz & 31, &buf, &len)) return false;
+    if (!chunkMaybeInflate(&buf, &len)) {
+        LOGI("chunkStorage: chunk %d,%d does not inflate -- regenerating\n", cx, cz);
+        g_chunkCrcFails++;
+        delete[] buf;
+        return false;
+    }
     if (len < OFF_DATA + CH_NIBBLE) { delete[] buf; return false; }
 
     bool haveTrailer = trailerOk(buf, len);
@@ -275,7 +355,13 @@ bool chunkStorageSave(World* w, int cx, int cz) {
     if (!worldSlot(w, cx, cz)->terrainPopulated) buf[CH_TR_FLAGS] = CH_TR_UNPOPULATED;
     unsigned int crc = crc32(buf, CH_PAYLOAD);
     for (int i = 0; i < 4; i++) buf[CH_TR_CRC + i] = (unsigned char)(crc >> (i * 8));
-    if (!rf->writeChunk(cx & 31, cz & 31, buf, CH_RECORD)) return false;
+    const unsigned char* rec = buf;
+    int recLen = CH_RECORD;
+    if (!chunkStoredRaw(cx, cz)) {
+        const int zlen = chunkCompress(buf, CH_RECORD);
+        if (zlen > 0 && zlen < CH_RECORD) { rec = s_zbuf; recLen = zlen; }
+    }
+    if (!rf->writeChunk(cx & 31, cz & 31, rec, recLen)) return false;
     worldSlot(w, cx, cz)->unsaved = false;
     return true;
 }

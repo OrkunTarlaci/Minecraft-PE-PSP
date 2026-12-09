@@ -2,9 +2,9 @@
 
 const GenFeatureDef kGenFeatures[GEN_FEATURE_COUNT] = {
 
-    { "Generate Caves", false },
+    { "Generate Caves", true },
 
-    { "Extra Vegetation", false },
+    { "Extra Vegetation", true },
 };
 
 int genFeaturesDefaultMask() {
@@ -15,9 +15,12 @@ int genFeaturesDefaultMask() {
 }
 
 bool genFeatureEnabled(int mask, int feature) {
-    return (mask & (1 << feature)) != 0;
+    // caves and extra vegetation are always on (world types without them say
+    // so via genFeatureAllowed / supportsGenFeatures); the mask is ignored
+    (void)mask; (void)feature;
+    return true;
 }
 
 int genFeatureToggled(int mask, int feature) {
-    return mask ^ (1 << feature);
+    return mask | (1 << feature);   // nothing can be switched off
 }

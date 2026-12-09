@@ -2,6 +2,7 @@
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/level.h"
+#include "world/level/dimension.h"
 #include "client/renderer/particle.h"
 #include <stdlib.h>
 
@@ -113,7 +114,10 @@ static void checkBurn(World* w, int x, int y, int z, int chance) {
 void fireTileTick(World* w, int x, int y, int z) {
     fireInitFlammables();
 
-    bool infiniBurn = worldBlock(w, x, y - 1, z) == BLOCK_NETHERRACK;
+    // netherrack burns forever, and so does bedrock in the End (the crystals'
+    // fires: without this they went out and were lit again all the time)
+    const unsigned char under = worldBlock(w, x, y - 1, z);
+    bool infiniBurn = under == BLOCK_NETHERRACK || (under == BLOCK_BEDROCK && g_dimension == DIM_END);
 
     int age = worldData(w, x, y, z);
 

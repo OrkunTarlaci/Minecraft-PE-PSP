@@ -5,6 +5,8 @@
 #include <pspkernel.h>
 #include <cmath>
 #include <cstdlib>
+#include <cstdio>
+#include "platform/path.h"
 
 extern Texture g_terrain;
 extern bool    g_haveTerrain;
@@ -205,6 +207,29 @@ void animateWaterTexture() {
             int fa = (fpow < 0.5f) ? 0 : 255;
             unsigned int fireCol = ((unsigned)fa << 24) | ((unsigned)fb << 16) | ((unsigned)fg << 8) | (unsigned)fr;
             texPixels[((1 + f) * 16 + y) * texW + (15 * 16 + x)] = fireCol;
+        }
+    }
+
+    // nether portal: the 32 swirl frames of the Java texture, one per tick
+    {
+        static unsigned int* s_portal = 0;
+        static bool s_portalTried = false;
+        static int s_portalFrame = 0;
+        if (!s_portalTried) {
+            s_portalTried = true;
+            FILE* f = fopen(assetPath("data/images/portal_anim.raw"), "rb");
+            if (!f) f = fopen("data/images/portal_anim.raw", "rb");
+            if (f) {
+                s_portal = (unsigned int*)malloc(16 * 16 * 32 * 4);
+                if (s_portal && fread(s_portal, 4, 16 * 16 * 32, f) != 16 * 16 * 32) { free(s_portal); s_portal = 0; }
+                fclose(f);
+            }
+        }
+        if (s_portal) {
+            const unsigned int* fr = s_portal + (s_portalFrame++ & 31) * 256;
+            for (int y = 0; y < 16; y++)
+                for (int x = 0; x < 16; x++)
+                    texPixels[(1 * 16 + y) * texW + (9 * 16 + x)] = fr[y * 16 + x];
         }
     }
 

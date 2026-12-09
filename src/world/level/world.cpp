@@ -74,7 +74,10 @@ void worldUpdateSkyDarken(World* w) {
 volatile int g_terrainProgress = 0;
 volatile bool g_terrainThreadDone = false;
 
+int g_startCx = -0x7fffffff, g_startCz = 0;   // centre chunk of a new world's first window, when moved
+
 bool worldAllocArrays(World* w) {
+    g_startCx = -0x7fffffff;
 
     worldSetWindow(w, WORLD_SLOT_BITS);
     memset(w->chunks, 0, sizeof(w->chunks));
@@ -238,6 +241,7 @@ void worldFindSpawn(World* w, int* outX, int* outZ, int* outFeetY) {
 
     int wox, woz; worldWindowOrigin(w, &wox, &woz);
     int xSpawn = wox + w->slotN * 8, zSpawn = woz + w->slotN * 8;
+    if (g_startCx != -0x7fffffff) { xSpawn = g_startCx * 16 + 8; zSpawn = g_startCz * 16 + 8; }
 
     spawnSearchArea(w, xSpawn, zSpawn);
     const int cx0 = xSpawn >> 4, cz0 = zSpawn >> 4;

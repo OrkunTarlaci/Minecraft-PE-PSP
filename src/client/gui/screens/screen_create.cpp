@@ -49,7 +49,7 @@ const char* rowLabel(int row) {
     return rowIsToggle(row) ? kGenFeatures[rowFeature(row)].label : kFieldRows[row].label;
 }
 
-enum { FOCUS_TYPE_OLD = ROW_COUNT, FOCUS_TYPE_SKY, FOCUS_TYPE_FLAT,
+enum { FOCUS_TYPE_OLD = ROW_COUNT, FOCUS_TYPE_SKY, FOCUS_TYPE_FLAT, FOCUS_TYPE_SKYBLOCK,
        FOCUS_SURVIVAL, FOCUS_CREATIVE, FOCUS_CREATE,
        FOCUS_BACK, FOCUS_ADVANCED, FOCUS_COUNT };
 
@@ -70,7 +70,8 @@ char* rowText(MenuState& s, int row) {
     return (row == ROW_NAME) ? s.newWorldName : s.newWorldSeed;
 }
 
-bool rowVisible(int row) { return s_advanced || (!rowIsToggle(row) && !kFieldRows[row].advancedOnly); }
+// the world generation switches (caves, extra vegetation) are always on and not shown
+bool rowVisible(int row) { return !rowIsToggle(row) && (s_advanced || !kFieldRows[row].advancedOnly); }
 bool rowInLeftColumn(int row) { return !rowIsToggle(row) && row != ROW_SEED; }
 
 bool genFeaturesUsable(const MenuState& s) {
@@ -85,9 +86,9 @@ bool rowFocusable(const MenuState& s, int row) {
     return !rowIsToggle(row) || genFeatureUsable(s, rowFeature(row));
 }
 
-const int kTypeFocus[] = { FOCUS_TYPE_OLD, FOCUS_TYPE_SKY, FOCUS_TYPE_FLAT };
-const int kTypeWorld[] = { WORLD_TYPE_OLD, WORLD_TYPE_SKY, WORLD_TYPE_FLAT };
-const int TYPE_PILLS   = 3;
+const int kTypeFocus[] = { FOCUS_TYPE_OLD, FOCUS_TYPE_SKY, FOCUS_TYPE_FLAT, FOCUS_TYPE_SKYBLOCK };
+const int kTypeWorld[] = { WORLD_TYPE_OLD, WORLD_TYPE_SKY, WORLD_TYPE_FLAT, WORLD_TYPE_SKYBLOCK };
+const int TYPE_PILLS   = 4;
 bool isTypeFocus(int sel) { return sel >= FOCUS_TYPE_OLD && sel < FOCUS_TYPE_OLD + TYPE_PILLS; }
 int  typeFocusFor(int worldType) {
     for (int i = 0; i < TYPE_PILLS; i++) if (kTypeWorld[i] == worldType) return kTypeFocus[i];
@@ -155,7 +156,7 @@ Layout layout(MenuState& s) {
     L.pill0X = L.formX;
     L.pill1X = L.formX + L.pillW + 6.0f * PX;
     L.typeGap   = 4.0f * PX;
-    L.typePillW = (2.0f * L.pillW + 6.0f * PX - 2.0f * L.typeGap) / 3.0f;
+    L.typePillW = (2.0f * L.pillW + 6.0f * PX - (TYPE_PILLS - 1) * L.typeGap) / TYPE_PILLS;
 
     L.descX = VW * 0.52f;
     L.descW = VW * 0.44f;
@@ -294,6 +295,18 @@ void CreateScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int 
 }
 
 void CreateScreen::renderContent(MenuState& s) {
+#ifdef AUTOSTART_WORLD
+    static bool s_testOnce = false;
+    if (!s_testOnce) {
+        s_testOnce = true;
+        if (FILE* cf = fopen("createtest.txt", "r")) {
+            fclose(cf);
+            s_advanced = true;
+            s.newWorldType = WORLD_TYPE_SKYBLOCK;
+            s.createSelected = FOCUS_TYPE_SKYBLOCK;
+        }
+    }
+#endif
     if (!s.haveFont || !s.haveGui) return;
     Font& font = s.font;
     const int sel = s.createSelected;
@@ -367,6 +380,7 @@ void CreateScreen::renderContent(MenuState& s) {
             float togX = L.descX + widestLabel + 6.0f * PX;
             if (togX + TOG_W > togRight) togX = togRight - TOG_W;
             for (int i = FIELD_COUNT; i < ROW_COUNT; i++, togRowY += TOG_ROW) {
+                if (!rowVisible(i)) continue;
                 const bool usable = genFeatureUsable(s, rowFeature(i));
                 const bool on = usable && genFeatureEnabled(s.newWorldGenMask, rowFeature(i));
 
@@ -422,6 +436,15 @@ void createFormReset(MenuState& s) {
     s.createSelected = 0;
 
     strcpy(s.newWorldName, "My World");
+    // Every new world used to be called "My World", so the list showed several
+    // identical names: number them instead ("My World 2", ...).
+    for (int n = 2; n < 100; n++) {
+        bool taken = false;
+        for (int i = 0; i < s.worlds.count && !taken; i++)
+            taken = strcmp(s.worlds.displayNames[i], s.newWorldName) == 0;
+        if (!taken) break;
+        snprintf(s.newWorldName, sizeof(s.newWorldName), "My World %d", n);
+    }
     s.newWorldSeed[0] = '\0';
     s.newWorldGamemode = 0;
     s.newWorldType = WORLD_TYPE_OLD;

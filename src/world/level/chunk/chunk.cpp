@@ -1,6 +1,7 @@
 
 #include "world/level/chunk/chunk.h"
 #include "world/level/tile/tiles.h"
+#include "world/level/dimension.h"
 
 #include <pspgu.h>
 #include <pspgum.h>
@@ -14,7 +15,7 @@ float g_brightRamp[16];
 float g_brightGamma = 0.0f;
 
 void chunkInitBrightRamp(void) {
-    const float amb = 0.05f;
+    const float amb = dimensionAmbient();
     for (int i = 0; i <= 15; i++) {
         float v = 1.0f - i / 16.0f;
         float b = ((1.0f - v) / (v * 3.0f + 1.0f)) * (1.0f - amb) + amb * 3.0f;

@@ -9,6 +9,8 @@
 #include <math.h>
 #include <pspkernel.h>
 #include "util/prof.h"
+#include "world/level/mob_spawner.h"
+#include "world/level/dimension.h"
 
 unsigned int g_streamIn = 0, g_streamOut = 0;
 
@@ -50,11 +52,14 @@ static bool postProcessPhase(World* w, int cx, int cz, int phase) {
     if (phase > 0) return chunkPostProcessPhase(w, cx, cz, phase);
     if (c->terrainPopulated) return true;
 
-    if (!activeLevelSource().supportsGenFeatures()) { c->terrainPopulated = true; return true; }
+    // skyblock keeps the Nether and the End as normal: let those decorate
+    if (!activeLevelSource().supportsGenFeatures() &&
+        !(activeLevelSource().skyblock() && g_dimension != DIM_OVERWORLD)) { c->terrainPopulated = true; return true; }
 
     if (!worldNeighbourSettled(w, cx + 1, cz) || !worldNeighbourSettled(w, cx, cz + 1) ||
         !worldNeighbourSettled(w, cx + 1, cz + 1)) return true;
     c->terrainPopulated = true;
+    MobSpawner::chunkGenerated(cx, cz);
 
     for (int dz = 0; dz <= 1; dz++)
         for (int dx = 0; dx <= 1; dx++)

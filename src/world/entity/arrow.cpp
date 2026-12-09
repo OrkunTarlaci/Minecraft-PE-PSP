@@ -1,4 +1,5 @@
 
+#include "client/achievement/achievements.h"
 #include "world/entity/arrow.h"
 #include "world/level/level.h"
 #include "world/entity/local_player.h"
@@ -32,7 +33,8 @@ static unsigned char lodgedData(World* w, int x, int y, int z) {
 static const float ARROW_BASE_DAMAGE = 2.0f;
 int Arrow::damageForSpeed() {
     float pow = Mth::sqrt(xd * xd + yd * yd + zd * zd);
-    int dmg = (int)ceilf(pow * ARROW_BASE_DAMAGE);
+    const float base = ARROW_BASE_DAMAGE + (power ? power * 0.5f + 0.5f : 0.0f);
+    int dmg = (int)ceilf(pow * base);
 
     if (critArrow) dmg += sharedRandom.nextInt(dmg / 2 + 2);
     return dmg;
@@ -159,6 +161,15 @@ void Arrow::tick() {
         bool took = hitPlayer ? level->player->hurt(this, damageForSpeed())
                               : hitEntity->hurt(this, damageForSpeed());
         if (took) {
+            if (flame && !hitEntity->isFireImmune()) hitEntity->setOnFire(5);
+            if (punch) {
+                float h = Mth::sqrt(xd * xd + zd * zd);
+                if (h > 0.0001f) {
+                    hitEntity->xd += xd * punch * 0.6f / h;
+                    hitEntity->zd += zd * punch * 0.6f / h;
+                    hitEntity->yd += 0.1f;
+                }
+            }
             level->playSound(this, "random.bowhit", 1.0f, arrowPitch());
             remove();
         } else {
@@ -246,4 +257,13 @@ void Arrow::readAdditionalSaveData(CompoundTag* tag) {
     inGround = tag->getByte("inGround") == 1;
     playerArrow = tag->getBoolean("player");
     life = 0;
+}
+
+void Arrow::awardKillScore(Entity* victim, int amount) {
+    if (playerArrow && level->player) {
+        if (victim && victim->getEntityTypeId() == EntityTypes::IdSkeleton &&
+            level->player->distanceToSqr(victim) > 50.0f * 50.0f)
+            achUnlock(ACH_SNIPE_SKELETON);
+        level->player->awardKillScore(victim, amount);
+    }
 }

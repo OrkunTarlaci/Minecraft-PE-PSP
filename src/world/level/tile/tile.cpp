@@ -1,4 +1,9 @@
 
+#include "world/level/tile/pressure_plate.h"
+#include "client/renderer/particle.h"
+#include "world/item/bucket_item.h"
+#include "world/item/item_instance.h"
+#include "client/achievement/achievements.h"
 #include "world/level/tile/tile.h"
 #include "world/level/tile/material.h"
 #include "world/level/tile/tiles.h"
@@ -9,6 +14,7 @@
 #include "world/item/item.h"
 #include "world/level/levelgen/Random.h"
 #include "world/entity/player.h"
+#include "world/level/dimension.h"
 #include "world/entity/entity.h"
 #include "world/inventory/inventory.h"
 #include "world/level/tile/tile_gui_hooks.h"
@@ -129,6 +135,10 @@ Drop Tile::getResource(int data) {
         case BLOCK_ORE_DIAMOND:         return { ITEM_DIAMOND, 1, 0 };
 
         case BLOCK_GLOWSTONE:           return { ITEM_GLOWSTONE_DUST, 1, 0 };
+        case BLOCK_QUARTZ_ORE:          return { ITEM_NETHER_QUARTZ, 1, 0 };
+        case BLOCK_PORTAL: case BLOCK_END_PORTAL: case BLOCK_END_PORTAL_FRAME:
+        case BLOCK_MOB_SPAWNER:
+                                        return { 0, 0, 0 };
         case BLOCK_CLAY:                return { ITEM_CLAY, 4, 0 };
         case BLOCK_BOOKSHELF:           return { ITEM_BOOK, 3, 0 };
 
@@ -140,6 +150,10 @@ Drop Tile::getResource(int data) {
         case BLOCK_WOOL:                return { BLOCK_WOOL, 1, (short)data };
 
         case BLOCK_CARPET:              return { BLOCK_CARPET, 1, (short)(data & 0xF) };
+        case BLOCK_STONE_PLATE:         return { BLOCK_STONE_PLATE, 1, 0 };
+        case BLOCK_WOOD_PLATE:          return { BLOCK_WOOD_PLATE, 1, 0 };
+        case BLOCK_CAULDRON:            return { ITEM_CAULDRON, 1, 0 };
+        case BLOCK_FLOWER_POT:          return { ITEM_FLOWER_POT, 1, 0 };
 
         case BLOCK_WHEAT:               return (data == 7) ? Drop{ ITEM_WHEAT, 1, 0 } : Drop{ 0, 0, 0 };
 
@@ -261,7 +275,16 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
                     return;
             }
             break;
-        case BLOCK_STONE: *col = 1; *row = 0; break;
+        case BLOCK_STONE: case BLOCK_STONE_PLATE: *col = 1; *row = 0; break;
+        case BLOCK_WOOD_PLATE: *col = 4; *row = 0; break;
+        case BLOCK_CAULDRON:
+            if (data & 4)         { *col = 9;  *row = 11; }
+            else if (f == F_TOP)       { *col = 12; *row = 9; }
+            else if (f == F_DOWN) { *col = 9;  *row = 11; }
+            else                  { *col = 11; *row = 9; }
+            break;
+        case BLOCK_FLOWER_POT: *col = 10; *row = 11; break;
+        case BLOCK_DRAGON_EGG: *col = 12; *row = 15; break;
         case BLOCK_WATER:
         case BLOCK_CALM_WATER:
             if (f == F_TOP || f == F_DOWN) { *col = 13; *row = 12; }
@@ -463,6 +486,18 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
         case BLOCK_LAPIS_BLOCK:  *col = 0; *row = 9;  break;
         case BLOCK_SNOW_BLOCK:   *col = 2; *row = 4;  break;
         case BLOCK_NETHERRACK:   *col = 7; *row = 6;  break;
+        case BLOCK_SOUL_SAND:    *col = 8; *row = 6;  break;
+        case BLOCK_QUARTZ_ORE:   *col = 10; *row = 1; break;
+        case BLOCK_PORTAL:       *col = 9; *row = 1;  break;
+        case BLOCK_END_STONE:    *col = 15; *row = 10; break;
+        case BLOCK_MOB_SPAWNER:  *col = 1;  *row = 4;  break;
+        case BLOCK_END_PORTAL:   *col = 7; *row = 10; break;
+        case BLOCK_END_PORTAL_FRAME:
+            // data bit 4 = an Eye of Ender sits in the frame
+            if (f == F_TOP)       { *col = 10; *row = (data & 4) ? 9 : 8; }
+            else if (f == F_DOWN) { *col = 15; *row = 10; }
+            else                  { *col = 11; *row = 8; }
+            break;
         case BLOCK_GLOWSTONE:    *col = 9; *row = 6;  break;
 
         case BLOCK_SPONGE:       *col = 0; *row = 3;  break;
@@ -489,6 +524,11 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
             break;
         case BLOCK_STONECUTTER: tileStonecutter(data, f, col, row); break;
         case BLOCK_CRAFTING_TABLE: tileCraftingTable(data, f, col, row); break;
+        case BLOCK_ENCHANT_TABLE:
+            if (f == F_TOP)       { *col = 6; *row = 10; }
+            else if (f == F_DOWN) { *col = 7; *row = 11; }
+            else                  { *col = 6; *row = 11; }
+            break;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT:
             tileFurnace(data, f, id == BLOCK_FURNACE_LIT, col, row); break;
         case BLOCK_CHEST: tileChest(data, f, col, row); break;
@@ -550,8 +590,22 @@ struct BedTile : Tile { BedTile(unsigned char i) : Tile(i) {}
         if ((bdata & 4) && !p->isSleeping())
             worldSetData(w, bx, by, bz, (unsigned char)(bdata & ~4));
         int r = p->startSleepInBed(bx, by, bz);
-        if (r == Player::BED_OK)
+        // any bed click (day or night) moves the respawn point here
+        if (g_dimension == DIM_OVERWORLD &&
+            (r == Player::BED_OK || r == Player::BED_NOT_POSSIBLE_NOW || r == Player::BED_NOT_SAFE)) {
+            int sx, sy, sz;
+            if (!bedFindStandUpPosition(w, bx, by, bz, worldData(w, bx, by, bz) & 3, &sx, &sy, &sz)) {
+                sx = bx; sy = by + 1; sz = bz;
+            }
+            bool same = p->hasRespawnPosition() && p->bedX == bx && p->bedY == by && p->bedZ == bz;
+            p->bedX = bx; p->bedY = by; p->bedZ = bz;
+            p->setRespawnPosition(sx, sy, sz);
+            if (!same) guiChatMessage("Respawn point set");
+        }
+        if (r == Player::BED_OK) {
             worldSetData(w, bx, by, bz, (unsigned char)(worldData(w, bx, by, bz) | 4));
+            achUnlock(ACH_SLEEP);
+        }
         else if (r == Player::BED_NOT_POSSIBLE_NOW)
             guiChatMessage("You can only sleep at night");
         else if (r == Player::BED_NOT_SAFE)
@@ -582,8 +636,8 @@ struct CakeTile : Tile { CakeTile(unsigned char i) : Tile(i) {}
     bool use(World* w, int x, int y, int z, Player* p) {
         if (!p) return true;
         bool creative = g_gameMode && g_gameMode->isCreative();
-        if (!creative && p->health >= p->getMaxHealth()) return true;
-        if (!creative) p->heal(3);
+        if (!creative && !p->canEat(false)) return true;
+        if (!creative) p->eat(2, 0.1f);
 
         g_level.playSound(p, "random.burp", 0.5f,
                           (rand() / (float)RAND_MAX) * 0.1f + 0.9f);
@@ -958,6 +1012,12 @@ struct WorkbenchTile : Tile { WorkbenchTile(unsigned char i) : Tile(i) {}
         return true;
     } };
 
+struct EnchantTableTile : Tile { EnchantTableTile(unsigned char i) : Tile(i) {}
+    bool use(World*, int x, int y, int z, Player*) {
+        guiOpenEnchanting(x, y, z);
+        return true;
+    } };
+
 struct ReactorTile : EntityTile { ReactorTile(unsigned char i) : EntityTile(i) {}
     int getTileEntityType() { return TE_REACTOR; }
     bool use(World*, int x, int y, int z, Player* p) {
@@ -969,6 +1029,31 @@ struct ReactorTile : EntityTile { ReactorTile(unsigned char i) : EntityTile(i) {
 
 struct HeavyTile : Tile { HeavyTile(unsigned char i) : Tile(i) {}
     void neighborChanged(World* w, int x, int y, int z) { worldScheduleTick(w, x, y, z, id, 2); } };
+
+// Java BlockDragonEgg: falls like sand, and hops to a random free spot nearby when
+// clicked or punched instead of being picked up.
+struct DragonEggTile : HeavyTile { DragonEggTile(unsigned char i) : HeavyTile(i) {}
+    static void teleport(World* w, int x, int y, int z) {
+        if (worldBlock(w, x, y, z) != BLOCK_DRAGON_EGG) return;
+        for (int i = 0; i < 1000; i++) {
+            int tx = x + (rand() & 15) - (rand() & 15);
+            int ty = y + (rand() & 7) - (rand() & 7);
+            int tz = z + (rand() & 15) - (rand() & 15);
+            if (ty < 1 || ty >= WORLD_H - 1) continue;
+            if (worldBlock(w, tx, ty, tz) != BLOCK_AIR) continue;
+            worldSetTileUpdate(w, tx, ty, tz, BLOCK_DRAGON_EGG, 0);
+            worldSetTileUpdate(w, x, y, z, BLOCK_AIR, 0);
+            for (int k = 0; k < 24; k++) {
+                float f = k / 23.0f;
+                particlesSmoke(x + 0.5f + (tx - x) * f + ((rand() & 255) / 255.0f - 0.5f) * 0.6f,
+                               y + 0.5f + (ty - y) * f + ((rand() & 255) / 255.0f - 0.5f) * 0.6f,
+                               z + 0.5f + (tz - z) * f + ((rand() & 255) / 255.0f - 0.5f) * 0.6f);
+            }
+            return;
+        }
+    }
+    bool use(World* w, int x, int y, int z, Player*) { teleport(w, x, y, z); return true; }
+    void attack(World* w, int x, int y, int z, Player*) { teleport(w, x, y, z); } };
 
 struct RedStoneOreTile : Tile { RedStoneOreTile(unsigned char i) : Tile(i) {}
     bool use(World* w, int x, int y, int z, Player*) { redstoneOreInteract(w, x, y, z); return false; }
@@ -992,6 +1077,94 @@ struct SupportTile : Tile { SupportTile(unsigned char i) : Tile(i) {}
 
         return supportCanSurvive(w, id, x, y, z,
                                  getPlacedOnFaceDataValue(w, x, y, z, face, 0.0f, 0.0f, 0.0f, 0));
+    } };
+
+// Pressure plate: pressed while something stands on it. It sets off TNT
+// under it (two blocks down, like the desert pyramid's trap) and opens the
+// wooden doors next to it; both go back once it is released.
+struct PlateTile : SupportTile { PlateTile(unsigned char i) : SupportTile(i) {}
+    void entityInside(World* w, int x, int y, int z, Entity* e) {
+        if (!e) return;
+        if (e->bb.y0 > y + 0.25f) return;
+        pressurePlateStep(w, x, y, z);
+    } };
+
+// Cauldron: a water bucket fills it (and comes back empty); a glass bottle
+// takes one level out.
+struct CauldronTile : Tile { CauldronTile(unsigned char i) : Tile(i) {}
+    // collision like Java: the floor at 5/16 and the four 2px walls - you
+    // can jump in and stand inside (the arrays it fills hold 5 boxes)
+    int getAABB(const World*, int x, int y, int z, BlockAABB out[5]) {
+        const float w = 2.0f / 16.0f, f = 5.0f / 16.0f;
+        const float B[5][6] = { { 0, 0, 0, 1, f, 1 },
+                                { 0, 0, 0, w, 1, 1 }, { 1 - w, 0, 0, 1, 1, 1 },
+                                { 0, 0, 0, 1, 1, w }, { 0, 0, 1 - w, 1, 1, 1 } };
+        for (int i = 0; i < 5; i++) {
+            out[i].x0 = x + B[i][0]; out[i].y0 = y + B[i][1]; out[i].z0 = z + B[i][2];
+            out[i].x1 = x + B[i][3]; out[i].y1 = y + B[i][4]; out[i].z1 = z + B[i][5];
+        }
+        return 5;
+    }
+    bool use(World* w, int x, int y, int z, Player* p) {
+        if (!p) return false;
+        ItemInstance* held = p->inventory->getSelected();
+        if (!held || held->isNull()) return false;
+        // data: level 0..3 in bits 0-1, bit 3 set when the cauldron holds lava
+        const int d = worldData(w, x, y, z);
+        const int level = d & 3;
+        const bool lava = (d & 8) != 0;
+        if (held->id == ITEM_BUCKET && isWaterId((unsigned char)held->data)) {
+            if (lava && level) return false;
+            if (level < 3) {
+                worldSetData(w, x, y, z, 3);
+                worldRebuildAroundNow(w, x, y, z);
+            }
+            p->inventory->replaceSelected(ITEM_BUCKET, BUCKET_EMPTY);
+            return true;
+        }
+        // lava goes in only when the cauldron is empty (as in Bedrock / Java 1.17)
+        if (held->id == ITEM_BUCKET && isLavaId((unsigned char)held->data)) {
+            if (level) return false;
+            worldSetData(w, x, y, z, 8 | 3);
+            worldRebuildAroundNow(w, x, y, z);
+            p->inventory->replaceSelected(ITEM_BUCKET, BUCKET_EMPTY);
+            return true;
+        }
+        // an empty bucket takes a full cauldron back out
+        if (held->id == ITEM_BUCKET && held->data == BUCKET_EMPTY && level == 3) {
+            worldSetData(w, x, y, z, 0);
+            worldRebuildAroundNow(w, x, y, z);
+            p->inventory->replaceSelected(ITEM_BUCKET, lava ? BLOCK_LAVA : BLOCK_WATER);
+            return true;
+        }
+        if (held->id == ITEM_GLASS_BOTTLE && level > 0 && !lava) {
+            worldSetData(w, x, y, z, (unsigned char)(level - 1));
+            worldRebuildAroundNow(w, x, y, z);
+            return true;
+        }
+        return false;
+    } };
+
+// Flower pot: use it with a flower, sapling, mushroom, cactus, dead bush or
+// fern to plant it; breaking the pot gives both back.
+struct FlowerPotTile : SupportTile { FlowerPotTile(unsigned char i) : SupportTile(i) {}
+    bool use(World* w, int x, int y, int z, Player* p) {
+        if (!p || (worldData(w, x, y, z) & 15)) return false;
+        ItemInstance* held = p->inventory->getSelected();
+        if (!held || held->isNull()) return false;
+        int d = flowerPotDataFor(held->id, held->data);
+        if (!d) return false;
+        worldSetData(w, x, y, z, (unsigned char)d);
+        worldRebuildAroundNow(w, x, y, z);
+        p->inventory->consumeSelected();
+        return true;
+    }
+    void spawnResources(World* w, int x, int y, int z, int data, Random& rng, float odds = 1.0f) {
+        Tile::spawnResources(w, x, y, z, data, rng, odds);
+        unsigned char pid = 0, pd = 0;
+        flowerPotPlant((unsigned char)data, &pid, &pd);
+        if (pid == BLOCK_TALLGRASS && pd == 0) return;   // a dead bush gives nothing
+        if (pid) Tile::popResource(x, y, z, ItemInstance(pid, 1, pd));
     } };
 
 struct SignTile : SupportTile { SignTile(unsigned char i) : SupportTile(i) {}
@@ -1243,6 +1416,7 @@ static bool rawSolidPhys(unsigned char id) {
     if (id == BLOCK_CACTUS) return false;
     if (id == BLOCK_TOPSNOW || id == BLOCK_TORCH) return false;
     if (id == BLOCK_FIRE) return false;
+    if (id == BLOCK_PORTAL || id == BLOCK_END_PORTAL) return false;
     if (isSign(id)) return false;
     if (id == BLOCK_LADDER) return false;
     if (isRail(id)) return false;
@@ -1260,19 +1434,22 @@ static bool rawCube(unsigned char id) {
     if (id == BLOCK_FIRE) return false;
     if (isSign(id)) return false;
     if (id == BLOCK_CHEST) return false;
-    if (id == BLOCK_CAKE) return false;
+    if (id == BLOCK_CAKE || id == BLOCK_ENCHANT_TABLE) return false;
+    if (id == BLOCK_CAULDRON || id == BLOCK_FLOWER_POT || id == BLOCK_DRAGON_EGG) return false;
     if (isRail(id)) return false;
-    if (isCarpet(id)) return false;
+    if (isCarpet(id) || isPlate(id)) return false;
     return true;
 }
 static bool rawOpaque(unsigned char id) {
     return id != BLOCK_AIR && !isLiquidId(id) && id != BLOCK_ICE &&
-           id != BLOCK_LEAVES && id != BLOCK_GLASS && id != BLOCK_SAPLING && !isPane(id) &&
+           id != BLOCK_LEAVES && id != BLOCK_GLASS && id != BLOCK_MOB_SPAWNER && id != BLOCK_SAPLING && !isPane(id) &&
            !isCrossShaped(id) && id != BLOCK_CACTUS && id != BLOCK_TOPSNOW && id != BLOCK_REEDS &&
            !isSlab(id) && !isStairs(id) && id != BLOCK_FENCE && id != BLOCK_LADDER && id != BLOCK_TORCH &&
            !isDoor(id) && !isTrapdoor(id) && !isFenceGate(id) && !isBed(id) && id != BLOCK_FARMLAND &&
-           id != BLOCK_CHEST && !isSign(id) && id != BLOCK_FIRE && id != BLOCK_CAKE &&
-           !isRail(id) && !isCarpet(id) &&
+           id != BLOCK_CHEST && !isSign(id) && id != BLOCK_FIRE && id != BLOCK_CAKE && id != BLOCK_ENCHANT_TABLE &&
+           !isRail(id) && !isCarpet(id) && !isPlate(id) &&
+           id != BLOCK_CAULDRON && id != BLOCK_FLOWER_POT && id != BLOCK_DRAGON_EGG &&
+           id != BLOCK_PORTAL && id != BLOCK_END_PORTAL &&
            !isWall(id);
 }
 static bool rawReplaceable(unsigned char id) {
@@ -1288,18 +1465,23 @@ static int rawLightOpacity(unsigned char id) {
     if (id == BLOCK_LEAVES || id == BLOCK_COBWEB) return 1;
     if (isCrossShaped(id) ||
         id == BLOCK_CACTUS || id == BLOCK_TOPSNOW ||
-        id == BLOCK_GLASS || isPane(id) ||
+        id == BLOCK_GLASS || id == BLOCK_MOB_SPAWNER || isPane(id) ||
         isFence(id) || isWall(id) || isStairs(id) || isSlab(id) || isDoor(id) ||
         isTrapdoor(id) || isFenceGate(id) || id == BLOCK_LADDER || id == BLOCK_TORCH || isBed(id) ||
         id == BLOCK_FARMLAND || isSign(id) || id == BLOCK_FIRE ||
-        id == BLOCK_CHEST || id == BLOCK_CAKE || isRail(id) ||
-        isCarpet(id)) return 0;
+        id == BLOCK_CHEST || id == BLOCK_CAKE || id == BLOCK_ENCHANT_TABLE || isRail(id) ||
+        id == BLOCK_PORTAL || id == BLOCK_END_PORTAL ||
+        isCarpet(id) || isPlate(id) || id == BLOCK_CAULDRON || id == BLOCK_FLOWER_POT ||
+        id == BLOCK_DRAGON_EGG) return 0;
     return 15;
 }
 static int rawLightEmit(unsigned char id) {
     if (isLavaId(id) || id == BLOCK_GLOWSTONE || id == BLOCK_FIRE) return 15;
     if (id == BLOCK_TORCH) return 14;
     if (id == BLOCK_GLOWING_OBSIDIAN) return 13;
+    if (id == BLOCK_PORTAL) return 11;
+    if (id == BLOCK_END_PORTAL) return 15;
+    if (id == BLOCK_END_PORTAL_FRAME || id == BLOCK_DRAGON_EGG) return 1;
 
     if (id == BLOCK_ORE_REDSTONE_LIT) return 9;
     if (id == BLOCK_FURNACE_LIT) return 13;
@@ -1327,7 +1509,7 @@ static int rawSoundType(unsigned char id) {
         case BLOCK_DIRT: case BLOCK_GRAVEL: case BLOCK_CLAY: case BLOCK_FARMLAND:
             return SOUND_GRAVEL;
 
-        case BLOCK_SAND:
+        case BLOCK_SAND: case BLOCK_SOUL_SAND:
             return SOUND_SAND;
 
         case BLOCK_WOOL: case BLOCK_CARPET:
@@ -1342,6 +1524,7 @@ static int rawSoundType(unsigned char id) {
         case BLOCK_LAPIS_BLOCK: case BLOCK_DOOR_IRON:
         case BLOCK_RAIL: case BLOCK_GOLDEN_RAIL:
         case BLOCK_IRON_BARS:
+        case BLOCK_CAULDRON:
             return SOUND_METAL;
 
         case BLOCK_LOG:
@@ -1358,6 +1541,7 @@ static int rawSoundType(unsigned char id) {
         case BLOCK_STAIRS_SPRUCE: case BLOCK_STAIRS_BIRCH: case BLOCK_STAIRS_JUNGLE:
 
         case BLOCK_WOOD_SLAB: case BLOCK_WOOD_SLAB_DOUBLE:
+        case BLOCK_WOOD_PLATE:
             return SOUND_WOOD;
 
         default:
@@ -1373,7 +1557,7 @@ static int rawRotFaceMask(int id) {
 
         case BLOCK_DIRT: case BLOCK_OBSIDIAN: case BLOCK_CLAY:
         case BLOCK_SNOW_BLOCK: case BLOCK_TOPSNOW: case BLOCK_GLOWSTONE:
-        case BLOCK_SAND: case BLOCK_NETHERRACK:
+        case BLOCK_SAND: case BLOCK_NETHERRACK: case BLOCK_SOUL_SAND: case BLOCK_END_STONE:
 
         case BLOCK_SPONGE:
 
@@ -1401,7 +1585,7 @@ static float rawDestroySpeed(int id) {
         case BLOCK_STAIRS_STONE_BRICK:
             return 1.5f;
         case BLOCK_DIRT: case BLOCK_SAND:
-        case BLOCK_HAY_BLOCK:
+        case BLOCK_HAY_BLOCK: case BLOCK_SOUL_SAND:
             return 0.5f;
         case BLOCK_GRASS: case BLOCK_GRAVEL: case BLOCK_CLAY: case BLOCK_FARMLAND:
         case BLOCK_SPONGE:
@@ -1416,6 +1600,8 @@ static float rawDestroySpeed(int id) {
         case BLOCK_STAIRS_SPRUCE: case BLOCK_STAIRS_BIRCH: case BLOCK_STAIRS_JUNGLE:
         case BLOCK_STAIRS_BRICK: case BLOCK_STAIRS_NETHER_BRICK:
             return 2.0f;
+        case BLOCK_MOB_SPAWNER: case BLOCK_ENCHANT_TABLE:
+            return 5.0f;
         case BLOCK_LEAVES:
             return 0.2f;
         case BLOCK_GLASS: case BLOCK_GLASS_PANE: case BLOCK_GLOWSTONE:
@@ -1425,6 +1611,7 @@ static float rawDestroySpeed(int id) {
         case BLOCK_ORE_REDSTONE: case BLOCK_ORE_REDSTONE_LIT:
         case BLOCK_LAPIS_BLOCK: case BLOCK_GOLD_BLOCK:
         case BLOCK_DOOR_WOOD: case BLOCK_TRAPDOOR: case BLOCK_NETHER_REACTOR:
+        case BLOCK_QUARTZ_ORE: case BLOCK_END_STONE:
             return 3.0f;
         case BLOCK_IRON_BLOCK: case BLOCK_DIAMOND_BLOCK: case BLOCK_DOOR_IRON:
         case BLOCK_COAL_BLOCK:
@@ -1442,10 +1629,18 @@ static float rawDestroySpeed(int id) {
         case BLOCK_TOPSNOW:
         case BLOCK_CARPET:
             return 0.1f;
+        case BLOCK_STONE_PLATE: case BLOCK_WOOD_PLATE:
+            return 0.5f;
         case BLOCK_SNOW_BLOCK: case BLOCK_BED:
             return 0.2f;
         case BLOCK_CAKE:
             return 0.5f;
+        case BLOCK_CAULDRON:
+            return 2.0f;
+        case BLOCK_DRAGON_EGG:
+            return 3.0f;
+        case BLOCK_FLOWER_POT:
+            return 0.0f;
         case BLOCK_CACTUS: case BLOCK_LADDER: case BLOCK_NETHERRACK:
             return 0.4f;
         case BLOCK_RAIL: case BLOCK_GOLDEN_RAIL:
@@ -1459,6 +1654,7 @@ static float rawDestroySpeed(int id) {
         case BLOCK_PUMPKIN: case BLOCK_PUMPKIN_LIT:
             return 1.0f;
         case BLOCK_BEDROCK: case BLOCK_INVISIBLE_BEDROCK:
+        case BLOCK_PORTAL: case BLOCK_END_PORTAL: case BLOCK_END_PORTAL_FRAME:
             return -1.0f;
 
         case BLOCK_SAPLING: case BLOCK_TALLGRASS: case BLOCK_FLOWER: case BLOCK_ROSE:
@@ -1494,11 +1690,14 @@ static float rawExplosionResistance(int id) {
         case BLOCK_FENCE: case BLOCK_FENCE_GATE:
             return 3.0f;
 
-        case BLOCK_OBSIDIAN: case BLOCK_GLOWING_OBSIDIAN:
+        case BLOCK_OBSIDIAN: case BLOCK_GLOWING_OBSIDIAN: case BLOCK_ENCHANT_TABLE:
             return 1200.0f;
 
         case BLOCK_BEDROCK: case BLOCK_INVISIBLE_BEDROCK:
+        case BLOCK_END_PORTAL_FRAME: case BLOCK_END_PORTAL:
             return 3600000.0f;
+        case BLOCK_END_STONE:
+            return 45.0f;
 
         case BLOCK_STAIRS_PLANKS: case BLOCK_STAIRS_SPRUCE:
         case BLOCK_STAIRS_BIRCH:  case BLOCK_STAIRS_JUNGLE:
@@ -1542,7 +1741,7 @@ static int shapeOf(unsigned char id) {
     if (id == BLOCK_FIRE)       return SHAPE_FIRE;
     if (id == BLOCK_CACTUS)     return SHAPE_CACTUS;
     if (id == BLOCK_TOPSNOW)    return SHAPE_TOPSNOW;
-    if (isCarpet(id))           return SHAPE_CARPET;
+    if (isCarpet(id) || isPlate(id)) return SHAPE_CARPET;
     if (id == BLOCK_REEDS)      return SHAPE_REEDS;
 
     if (isCropTile(id))         return SHAPE_WHEAT;
@@ -1581,6 +1780,14 @@ static Tile* makeTile(unsigned char id) {
         case BLOCK_CARPET:
 
             return new SupportTile(id);
+        case BLOCK_STONE_PLATE: case BLOCK_WOOD_PLATE:
+            return new PlateTile(id);
+        case BLOCK_CAULDRON:
+            return new CauldronTile(id);
+        case BLOCK_FLOWER_POT:
+            return new FlowerPotTile(id);
+        case BLOCK_DRAGON_EGG:
+            return new DragonEggTile(id);
         case BLOCK_SNOW_BLOCK:
             return new SnowBlockTile(id);
         case BLOCK_ICE:
@@ -1595,6 +1802,8 @@ static Tile* makeTile(unsigned char id) {
             return new WorkbenchTile(id);
         case BLOCK_NETHER_REACTOR:
             return new ReactorTile(id);
+        case BLOCK_ENCHANT_TABLE:
+            return new EnchantTableTile(id);
         case BLOCK_LAVA: case BLOCK_CALM_LAVA:
             return new LavaTile(id);
         default: break;

@@ -31,7 +31,7 @@ OBJS = \
 	src/client/gui/screens/screen_options.o \
 	src/client/gui/screens/screen_controls.o \
 	src/client/gui/screens/screen_pause.o \
-	src/client/gui/screens/screen_dead.o \
+	src/client/gui/screens/screen_dead.o src/client/gui/screens/screen_credits.o \
 	src/client/gui/screens/screen_inbed.o \
 	src/world/entity/tripod_camera.o \
 	src/client/renderer/entity/tripod_camera_renderer.o \
@@ -40,6 +40,10 @@ OBJS = \
 	src/client/gui/screens/screen_craft.o \
 	src/client/gui/screens/screen_armor.o \
 	src/client/gui/screens/screen_furnace.o \
+	src/client/gui/screens/screen_enchant.o src/client/gui/screens/screen_trade.o \
+	src/client/achievement/achievements.o \
+	src/client/lang/lang.o \
+	src/world/level/levelgen/nether_fortress.o \
 	src/client/gui/screens/screen_chest.o \
 	src/world/level/tile/entity/furnace_tile_entity.o \
 	src/world/level/tile/entity/reactor_tile_entity.o \
@@ -108,6 +112,7 @@ OBJS = \
 	src/world/level/tile/entity/tile_entity_factory.o \
 	src/world/item/item.o src/world/item/creative_items.o \
 	src/world/item/item_instance.o \
+	src/world/item/enchant.o \
 	src/world/item/tile_item.o src/world/item/bucket_item.o \
 	src/world/item/hoe_item.o \
 	src/world/item/seed_item.o \
@@ -169,7 +174,7 @@ OBJS = \
 	src/client/renderer/entity/player_model.o \
 	src/client/skin/skin_pack.o \
 	src/client/gui/screens/skin_page.o \
-	src/client/renderer/tileentity/sign_renderer.o src/client/renderer/tileentity/chest_renderer.o \
+	src/client/renderer/tileentity/sign_renderer.o src/client/renderer/tileentity/chest_renderer.o src/client/renderer/tileentity/enchant_book_renderer.o \
 	src/world/inventory/filling_container.o \
 	src/world/inventory/inventory.o \
 	src/client/renderer/tile/mesh_block.o \
@@ -206,6 +211,25 @@ OBJS = \
 	src/world/level/levelgen/gen_features.o \
 	src/world/level/levelgen/features_common.o \
 	src/world/level/levelgen/feature_tree_oak.o \
+	src/world/level/levelgen/feature_village.o \
+	src/world/level/levelgen/feature_temples.o \
+	src/world/level/tile/pressure_plate.o \
+	src/world/level/levelgen/nether_gen.o \
+	src/world/level/dimension.o \
+	src/world/entity/npc/villager.o \
+	src/world/entity/npc/iron_golem.o \
+	src/world/entity/npc/village_life.o \
+	src/world/entity/monster/blaze.o \
+	src/world/entity/animal/wolf.o \
+	src/world/entity/extra_mobs.o \
+	src/world/entity/boss/ender_dragon.o \
+	src/client/renderer/entity/end_renderers.o \
+	src/client/renderer/entity/extra_mob_renderers.o \
+	src/client/renderer/entity/wolf_renderer.o \
+	src/world/level/levelgen/stronghold.o \
+	src/world/entity/monster/enderman.o \
+	src/client/renderer/entity/nether_mob_renderers.o \
+	src/client/renderer/entity/villager_renderer.o \
 	src/world/level/levelgen/feature_tree_birch.o \
 	src/world/level/levelgen/feature_tree_jungle.o \
 	src/world/level/levelgen/feature_tree_spruce.o \

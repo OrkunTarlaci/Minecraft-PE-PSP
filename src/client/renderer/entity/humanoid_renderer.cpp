@@ -54,9 +54,9 @@ static void build() {
     g_built = true;
 }
 
-HumanoidRenderer::HumanoidRenderer(const char* texPath, bool thin, bool bow, short holdItem)
-:   texPath(texPath), haveTex(false), thin(thin), bow(bow), holdItem(holdItem) {
-    shadowRadius = 0.5f; shadowStrength = 1.0f;
+HumanoidRenderer::HumanoidRenderer(const char* texPath, bool thin, bool bow, short holdItem, float scale)
+:   texPath(texPath), haveTex(false), thin(thin), bow(bow), holdItem(holdItem), scale(scale) {
+    shadowRadius = 0.5f * scale; shadowStrength = 1.0f;
 }
 
 void HumanoidRenderer::render(Entity* e, float x, float y, float z, float rot, float a) {
@@ -85,30 +85,8 @@ void HumanoidRenderer::render(Entity* e, float x, float y, float z, float rot, f
         parts[P_ARM0].zRot = 0;                parts[P_ARM1].zRot = 0;
         parts[P_ARM0].yRot = -0.1f + hy;       parts[P_ARM1].yRot = 0.1f + hy + 0.4f;
         parts[P_ARM0].xRot = -PIF / 2.0f + hx; parts[P_ARM1].xRot = -PIF / 2.0f + hx;
-    } else if (holdItem) {
-
-        parts[P_ARM0].xRot = tcos1; parts[P_ARM0].yRot = 0; parts[P_ARM0].zRot = 0;
-        parts[P_ARM1].xRot = tcos0; parts[P_ARM1].yRot = 0; parts[P_ARM1].zRot = 0;
-        parts[P_ARM0].xRot = parts[P_ARM0].xRot * 0.5f - PIF / 2.0f * 0.2f;
-        float aa = mob->getAttackAnim(a);
-        if (aa > 0.001f) {
-
-            float bodyYaw = sinf(sqrtf(aa) * PIF * 2.0f) * 0.2f;
-            parts[P_BODY].yRot = bodyYaw;
-            parts[P_ARM0].pz =  sinf(bodyYaw) * 5.0f;
-            parts[P_ARM0].px = -cosf(bodyYaw) * 5.0f;
-            parts[P_ARM1].pz = -sinf(bodyYaw) * 5.0f;
-            parts[P_ARM1].px =  cosf(bodyYaw) * 5.0f;
-            float f6 = 1.0f - aa; f6 *= f6; f6 *= f6; f6 = 1.0f - f6;
-            float f7 = sinf(f6 * PIF);
-            float f8 = sinf(aa * PIF) * -(parts[P_HEAD].xRot - 0.7f) * 0.75f;
-            parts[P_ARM0].xRot -= f7 * 1.2f + f8;
-            parts[P_ARM0].yRot += bodyYaw * 2.0f;
-            parts[P_ARM0].zRot  = sinf(aa * PIF) * -0.4f;
-            parts[P_ARM1].yRot += bodyYaw;
-        }
     } else {
-
+        // zombie pose: arms held forward (a held sword rides in the right hand)
         float aa = mob->getAttackAnim(a);
 
         if (aa > 0.001f) {
@@ -142,5 +120,5 @@ void HumanoidRenderer::render(Entity* e, float x, float y, float z, float rot, f
 
     int heldPart = (bow || holdItem) ? P_ARM0 : -1;
     mobRenderParts(mob, parts, P_COUNT, &tex, x, y, z, ibody, a,
-                   0xFFFFFFFFu, 8.0f, 4.0f, 1.0f, 0.0f, heldPart, -1.0f, holdItem);
+                   0xFFFFFFFFu, 8.0f, 4.0f, scale, 0.0f, heldPart, -1.0f, holdItem);
 }

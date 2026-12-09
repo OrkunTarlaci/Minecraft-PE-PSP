@@ -12,6 +12,7 @@ public:
 
     virtual int  getArmorValue() { int v = Monster::getArmorValue() + 2; return v >= 20 ? 20 : v; }
     virtual void aiStep();
+    virtual Entity* findAttackTarget();
 
     virtual bool useNewAi() { return true; }
     virtual int  getEntityTypeId() const;

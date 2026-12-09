@@ -8,12 +8,12 @@ BiomeId classifyBiome(float temperature, float downfall) {
     d *= t;
     if (t < 0.10f) return B_TUNDRA;
     if (d < 0.20f) {
-        if (t < 0.50f) return B_TUNDRA;
-        else if (t < 0.95f) return B_SAVANNA;
+        if (t < 0.38f) return B_TUNDRA;
+        else if (t < 0.86f) return B_SAVANNA;
         else return B_DESERT;
     }
-    if (d > 0.5f && t < 0.7f) return B_SWAMP;
-    if (t < 0.50f) return B_TAIGA;
+    if (d > 0.42f && t < 0.80f) return B_SWAMP;
+    if (t < 0.42f) return B_TAIGA;
     if (t < 0.97f) return (d < 0.35f) ? B_SHRUB : B_FOREST;
     if (d < 0.45f) return B_PLAINS;
     else if (d < 0.90f) return B_SEASONAL;
@@ -30,6 +30,7 @@ void McpeGen::computeBiome(int chunkX, int chunkZ) {
     rawTemp     = temperatureMap.getRegion(rawTemp,     x, z, 16, 16, BIOME_TEMP_SCALE,  BIOME_TEMP_SCALE,  0.25f);
     rawDownfall = downfallMap.getRegion(rawDownfall,    x, z, 16, 16, BIOME_DOWN_SCALE,  BIOME_DOWN_SCALE,  0.3333f);
     rawNoise    = noiseMap.getRegion(rawNoise,          x, z, 16, 16, BIOME_NOISE_SCALE, BIOME_NOISE_SCALE, 0.588f);
+    rawDesert   = desertMap.getRegion(rawDesert,        x, z, 16, 16, GREAT_DESERT_SCALE, GREAT_DESERT_SCALE, 0.5f);
 
     for (int pp = 0; pp < 16 * 16; pp++) {
         float noise = (rawNoise[pp] * 1.1f + 0.5f);
@@ -44,6 +45,7 @@ void McpeGen::computeBiome(int chunkX, int chunkZ) {
         if (downfall < 0) downfall = 0;
         if (temperature > 1) temperature = 1;
         if (downfall > 1) downfall = 1;
+        applyGreatDesert(rawDesert[pp], temperature, downfall);
 
         mTemp[pp] = temperature;
         mDownfall[pp] = downfall;

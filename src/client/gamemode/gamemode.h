@@ -44,3 +44,5 @@ void playerDropSelected(bool all);
 
 struct CrosshairTarget { const char* useLabel; const char* breakLabel; };
 CrosshairTarget gameModeCrosshairTarget();
+class Villager;
+Villager* gameModeVillagerAhead();

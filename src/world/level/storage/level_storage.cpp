@@ -1,3 +1,6 @@
+#include "world/entity/boss/ender_dragon.h"
+#include "world/level/levelgen/stronghold.h"
+#include "world/entity/npc/village_life.h"
 #include "world/level/storage/level_storage.h"
 #include "platform/power.h"
 #include "world/level/level.h"
@@ -38,6 +41,15 @@
 
 static const int STORAGE_VERSION = 3;
 
+#include "world/level/dimension.h"
+
+// Chunks and entities of the active dimension live in their own folder.
+static std::string dimDir(const char* absDir) {
+    char buf[340];
+    dimensionDir(absDir, g_dimension, buf, sizeof(buf));
+    return buf;
+}
+
 static std::string join(const char* dir, const char* name) {
     std::string s = dir; s += "/"; s += name; return s;
 }
@@ -50,7 +62,13 @@ static int  s_activeWorldType = WORLD_TYPE_OLD;
 static int  s_activeGenMask = GEN_FEATURES_ALL_ON;
 
 extern bool g_saveShowProgress;
+#ifdef AUTOSTART_WORLD
+#define SAVELOG(...) do { FILE* lf_ = fopen("savelog.txt", "a"); if (lf_) { fprintf(lf_, __VA_ARGS__); fclose(lf_); } } while (0)
+#else
+#define SAVELOG(...) do {} while (0)
+#endif
 static void saveChunks(World* w, bool onlyDirty) {
+    int nSaved = 0;
 
     for (int i = 0; i < w->slotN * w->slotN; i++) {
         LevelChunk* c = &w->slots[i];
@@ -58,7 +76,9 @@ static void saveChunks(World* w, bool onlyDirty) {
 
         if (worldSlotBusy(c)) continue;
         if (onlyDirty && !c->unsaved) continue;
+        if ((nSaved++ & 15) == 0) SAVELOG("  chunk %d (%d,%d)\n", nSaved, c->x, c->z);
         if (!chunkStorageSave(w, c->x, c->z)) {
+            SAVELOG("  chunk write FAILED (%d,%d)\n", c->x, c->z);
 
             LOGI("LevelStorage: chunk write failed, dropping meshes\n");
             for (int k = 0; k < WORLD_CHUNKS_X * WORLD_CHUNKS_Z; k++) {
@@ -174,6 +194,14 @@ static CompoundTag* buildPlayerTag(World* w) {
     p->putInt("SpawnY", g_level.player->respawnY);
     p->putInt("SpawnZ", g_level.player->respawnZ);
 
+    p->putInt("foodLevel", g_level.player->foodLevel);
+    p->putFloat("foodSaturationLevel", g_level.player->foodSaturation);
+    p->putFloat("foodExhaustionLevel", g_level.player->foodExhaustion);
+    p->putInt("foodTickTimer", g_level.player->foodTimer);
+    p->putInt("XpLevel", g_level.player->xpLevel);
+    p->putFloat("XpP", g_level.player->xpProgress);
+    p->putInt("XpSeed", (int)g_level.player->enchSeed);
+
     ListTag* inv = new ListTag();
     if (g_level.player->inventory->isCreative()) {
         for (int i = 0; i < Inventory::HOTBAR; i++) {
@@ -184,6 +212,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
+            if (it->ench) slot->putShort("Ench", (short)it->ench);
             inv->add(slot);
         }
     } else {
@@ -206,6 +235,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
+            if (it->ench) slot->putShort("Ench", (short)it->ench);
             inv->add(slot);
         }
     }
@@ -219,6 +249,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it.id);
             slot->putByte("Count", (char)it.count);
             slot->putShort("Damage", it.data);
+            if (it.ench) slot->putShort("Ench", (short)it.ench);
             ar->add(slot);
         }
         p->put("Armor", ar);
@@ -240,6 +271,8 @@ static bool saveLevelDat(World* w, const char* absDir, long seed, int gameType, 
     root.putString("LevelName", levelName ? levelName : "World");
     root.putInt("StorageVersion", STORAGE_VERSION);
     root.putInt("Platform", 2);
+    root.putInt("Dimension", g_dimension);
+    root.putInt("EndFlags", g_endFlags);
     root.putCompound("Player", buildPlayerTag(w));
 
     MemWriter mw;
@@ -253,7 +286,7 @@ static bool saveLevelDat(World* w, const char* absDir, long seed, int gameType, 
     return writeDatFile(absDir, "level.dat", head, 8, mw);
 }
 
-struct SavedSlot { short id; short damage; short count; bool used; };
+struct SavedSlot { short id; short damage; short count; unsigned short ench; bool used; };
 static SavedSlot g_loadedHotbar[Inventory::HOTBAR];
 static SavedSlot g_loadedStorage[Inventory::SURVIVAL_SLOTS];
 static int       g_loadedLinks[Inventory::HOTBAR];
@@ -270,10 +303,14 @@ static void clearLoadedHotbar() {
 
 static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGameType) {
     CompoundTag* tag = readDatFile(absDir, "level.dat", 8);
+    g_endFlags = 0;
     if (tag) {
+        g_endFlags = tag->getInt("EndFlags");
         if (outSeed)     *outSeed = (long)tag->getLong("RandomSeed");
         if (outGameType) *outGameType = tag->getInt("GameType");
         w->dayTime = (long)tag->getLong("Time");
+        g_dimension = tag->contains("Dimension") ? tag->getInt("Dimension") : DIM_OVERWORLD;
+        if (g_dimension != DIM_NETHER && g_dimension != DIM_END) g_dimension = DIM_OVERWORLD;
 
         if (tag->contains("SpawnY")) {
             g_level.setSpawnPos(tag->getInt("SpawnX"),
@@ -332,6 +369,7 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_loadedStorage[si].id     = id;
                     g_loadedStorage[si].damage = slot->getShort("Damage");
                     g_loadedStorage[si].count  = cnt;
+                    g_loadedStorage[si].ench   = slot->contains("Ench") ? (unsigned short)slot->getShort("Ench") : 0;
                     g_loadedStorage[si].used   = true;
                 } else {
                     if (si < 0 || si >= Inventory::HOTBAR) continue;
@@ -339,10 +377,22 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_loadedHotbar[si].damage = slot->getShort("Damage");
 
                     g_loadedHotbar[si].count  = (unsigned char)slot->getByte("Count");
+                    g_loadedHotbar[si].ench   = slot->contains("Ench") ? (unsigned short)slot->getShort("Ench") : 0;
                     g_loadedHotbar[si].used   = true;
                 }
             }
 
+            if (p->contains("foodLevel")) {
+                g_level.player->foodLevel = g_level.player->lastFoodLevel = p->getInt("foodLevel");
+                g_level.player->foodSaturation = p->getFloat("foodSaturationLevel");
+                g_level.player->foodExhaustion = p->getFloat("foodExhaustionLevel");
+                g_level.player->foodTimer = p->getInt("foodTickTimer");
+            }
+            if (p->contains("XpLevel")) {
+                g_level.player->xpLevel    = p->getInt("XpLevel");
+                g_level.player->xpProgress = p->getFloat("XpP");
+                if (p->contains("XpSeed")) g_level.player->enchSeed = (unsigned int)p->getInt("XpSeed");
+            }
             if (p->contains("Armor")) {
                 ListTag* ar = p->getList("Armor");
                 int na = ar->size(); if (na > Player::NUM_ARMOR) na = Player::NUM_ARMOR;
@@ -354,6 +404,7 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                         slot->getShort("id"),
                         (short)(unsigned char)slot->getByte("Count"),
                         slot->getShort("Damage"));
+                    if (slot->contains("Ench")) g_level.player->armor[i].ench = (unsigned short)slot->getShort("Ench");
                 }
             }
         }
@@ -471,10 +522,14 @@ bool save(World* w, const char* absDir, long seed, int gameType, const char* lev
             for (int si = 0; si < N_SECTIONS; si++) w->chunks[i].sec[si].dirty = true;
         }
     }
-    chunkStorageInit(absDir);
+    SAVELOG("save start %s full=%d\n", absDir, (int)fullSave);
+    chunkStorageInit(dimDir(absDir).c_str());
     saveChunks(w, !fullSave);
+    SAVELOG("chunks done\n");
     bool ok = saveLevelDat(w, absDir, seed, gameType, levelName);
-    saveEntities(w, absDir);
+    SAVELOG("level.dat %d\n", (int)ok);
+    saveEntities(w, dimDir(absDir).c_str());
+    SAVELOG("entities done\n");
     return ok;
 }
 
@@ -491,6 +546,7 @@ void applyLoadedHotbar() {
             ItemInstance stack(g_loadedStorage[s].id,
                                g_loadedStorage[s].count,
                                g_loadedStorage[s].damage);
+            stack.ench = g_loadedStorage[s].ench;
             g_level.player->inventory->setItem(
                 s + g_level.player->inventory->firstGridSlot(), &stack);
         }
@@ -506,6 +562,7 @@ void applyLoadedHotbar() {
         int n = g_loadedHotbar[i].count;
         if (n <= 0) n = 1;
         ItemInstance stack(g_loadedHotbar[i].id, (short)n, g_loadedHotbar[i].damage);
+        stack.ench = g_loadedHotbar[i].ench;
         g_level.player->inventory->setItem(slot, &stack);
         g_level.player->inventory->linkSlot(i, slot);
     }
@@ -520,10 +577,20 @@ bool load(World* w, const char* absDir, long* outSeed, int* outGameType) {
 
     loadLevelDat(w, absDir, outSeed, outGameType);
 
+    // Trip to another dimension: the target replaces what level.dat says.
+    if (g_dimSwitch.pending) {
+        g_dimension = g_dimSwitch.target;
+        g_level.player->x = g_dimSwitch.x;
+        g_level.player->z = g_dimSwitch.z;
+        g_level.player->y = g_dimSwitch.y + 1.62f;
+        g_loadedPlayerPos = true;
+    }
+    chunkInitBrightRamp();   // the Nether has a brighter ambient floor
+
     if (levelSourceFor(s_activeWorldType).supportsGenFeatures())
         worldGenInit(outSeed ? *outSeed : 0, s_activeGenMask);
 
-    chunkStorageInit(absDir);
+    chunkStorageInit(dimDir(absDir).c_str());
 
     loadChunks(w, Mth::floor(g_level.player->x) >> 4, Mth::floor(g_level.player->z) >> 4);
     g_terrainProgress = 60;
@@ -535,7 +602,7 @@ bool load(World* w, const char* absDir, long* outSeed, int* outGameType) {
     w->lightReady = true;
 
     worldUpdateSkyDarken(w);
-    loadEntities(w, absDir);
+    loadEntities(w, dimDir(absDir).c_str());
     return true;
 }
 
@@ -605,6 +672,9 @@ int getActiveBorder() { return s_activeBorder; }
 void setActiveWorld(const char* absDir, long seed, int gameType, const char* levelName,
                     int worldType, int genMask) {
     s_activeBorder = borderForWorld(absDir);
+    if (!g_dimSwitch.pending) g_dimension = DIM_OVERWORLD;   // level.dat may say otherwise
+    villageQueueClear();
+    strongholdClearQueue();
     if (absDir) strncpy(s_activeDir, absDir, sizeof(s_activeDir) - 1);
     s_activeDir[sizeof(s_activeDir) - 1] = '\0';
     if (levelName) strncpy(s_activeName, levelName, sizeof(s_activeName) - 1);

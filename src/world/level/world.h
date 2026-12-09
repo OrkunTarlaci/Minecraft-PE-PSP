@@ -29,10 +29,13 @@ struct TickNextTickData {
 
 #define WORLD_VIEW_DIST 64.0f
 
+// World size in chunks per side. 0 = infinite: the 16x16-chunk resident window
+// (WORLD_CHUNKS_X/Z) slides with the player and chunks stream in from disk or the
+// generator and out to disk as needed, with no edge. A non-zero value restores
+// the old fixed-size world (e.g. `make EXTRA_CFLAGS=-DWORLD_SIZE_CHUNKS=16`).
 #ifndef WORLD_SIZE_CHUNKS
-#define WORLD_SIZE_CHUNKS 16
+#define WORLD_SIZE_CHUNKS 0
 #endif
-
 static inline bool worldChunkInBounds(int cx, int cz) {
 #if WORLD_SIZE_CHUNKS
     return cx >= 0 && cz >= 0 && cx < WORLD_SIZE_CHUNKS && cz < WORLD_SIZE_CHUNKS;

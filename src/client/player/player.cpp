@@ -1,4 +1,9 @@
 
+#include "world/level/tile/pressure_plate.h"
+#include "world/level/levelgen/nether_fortress.h"
+#include "client/achievement/achievements.h"
+#include "world/entity/npc/village_life.h"
+#include "world/level/levelgen/stronghold.h"
 #include "client/player/player.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/screens/control_scheme.h"
@@ -36,6 +41,7 @@ extern bool  g_worldBuilt;
 #include "client/player/player_state.h"
 #include "client/gamemode/gamemode.h"
 #include "world/entity/local_player.h"
+#include "world/level/dimension.h"
 
 extern int g_classicPick;
 
@@ -74,10 +80,24 @@ void playerRespawn() {
     LocalPlayer* p = g_level.player;
     if (!p) return;
     p->health = p->getMaxHealth();
+    p->resetFood();
     p->deathTime = 0; p->hurtTime = 0; p->invulnerableTime = 0;
     p->onFire = 0;
 
     g_level.validateSpawn();
+    // bed spawn: the bed must still be there, otherwise fall back to world spawn
+    if (p->hasRespawnPosition() && g_dimension == DIM_OVERWORLD &&
+        worldReady(&g_world, p->bedX, p->bedZ)) {
+        if (worldBlock(&g_world, p->bedX, p->bedY, p->bedZ) == BLOCK_BED) {
+            int bx, by, bz;
+            if (bedFindStandUpPosition(&g_world, p->bedX, p->bedY, p->bedZ,
+                    worldData(&g_world, p->bedX, p->bedY, p->bedZ) & 3, &bx, &by, &bz))
+                p->setRespawnPosition(bx, by, bz);
+        } else {
+            p->respawnY = -1;
+            hudChatMessage("Your home bed was missing or obstructed");
+        }
+    }
     int sx = p->hasRespawnPosition() ? p->respawnX : g_level.spawnX;
     int sy = p->hasRespawnPosition() ? p->respawnY : g_level.spawnY;
     int sz = p->hasRespawnPosition() ? p->respawnZ : g_level.spawnZ;
@@ -101,6 +121,30 @@ void releaseWorldAndPlayer() {
     g_worldBuilt = false;
 }
 
+// Same as quitting to the menu, but the game screen and the selected world
+// stay, so the load pipeline opens the save again (dimension travel).
+void dimensionReleaseForReload() {
+    g_saveRequested = false;
+    g_isoMapRequested = false;
+    g_invOpen = false;
+    g_craftOpen = false;
+    g_armorOpen = false;
+    g_uiParentIsInventory = false;
+    g_furnaceOpen = false;
+    g_enchOpen = false;
+    { extern bool g_tradeOpen; g_tradeOpen = false; }
+    chestClose();
+    signStopEdit();
+    g_deadScreen = false;
+    g_creditsOpen = false;
+    g_paused = false;
+    g_terrainProgress = 0;
+    extern MiningState g_mining;
+    g_mining.active = false; g_mining.progress = 0.0f;
+    soundStopAll();
+    releaseWorldAndPlayer();
+}
+
 void quitToMenuNoSave(MenuState& s) {
     g_saveRequested = false;
     g_isoMapRequested = false;
@@ -110,9 +154,12 @@ void quitToMenuNoSave(MenuState& s) {
     g_armorOpen = false;
     g_uiParentIsInventory = false;
     g_furnaceOpen = false;
+    g_enchOpen = false;
+    { extern bool g_tradeOpen; g_tradeOpen = false; }
     chestClose();
     signStopEdit();
     g_deadScreen = false;
+    g_creditsOpen = false;
     g_paused = false;
     g_terrainProgress = 0;
     extern MiningState g_mining;
@@ -174,6 +221,14 @@ static void runTicks(MenuState& s, unsigned int btn, unsigned char lx, unsigned 
         g_world.simTick = false;
 
         if (g_worldBuilt) g_level.tickCaveMood();
+        if (g_worldBuilt) dimensionPortalTick();
+        if (g_worldBuilt) achTick();
+        if (g_worldBuilt) fortressTick();
+        if (g_worldBuilt) { void aimAssistTick(); aimAssistTick(); }
+        if (g_worldBuilt) { villageLifeTick(); strongholdLightTick(&g_world); pressurePlateTick(&g_world); }
+#ifdef AUTOSTART_WORLD
+        if (g_worldBuilt) { void dimensionAutotest(); void villageAutotest(); dimensionAutotest(); villageAutotest(); }
+#endif
         profBegin(PROF_TPART);
         if (g_worldBuilt && g_level.player) particlesTick(&g_world, g_level.player->x, g_level.player->y, g_level.player->z);
         profEnd(PROF_TPART);
@@ -225,6 +280,13 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
 
     if (g_worldBuilt && g_level.player && g_level.player->health <= 0 && !g_deadScreen)
         deadScreenOpen();
+    if (g_creditsOpen) {
+        soundStopWorld();
+        creditsScreen().handleInput(s, uiPressed, uiHeld);
+        float now = nowSeconds();
+        g_timerLast = now; g_timerPassed = 0.0f; g_timerAlpha = 0.0f;
+        return;
+    }
     if (g_deadScreen) {
         deadScreen().handleInput(s, uiPressed, uiHeld);
 
@@ -265,6 +327,17 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
     }
     if (g_furnaceOpen) {
         furnaceScreen().handleInput(s, uiPressed, uiHeld);
+        runTicks(s, 0, 128, 128);
+        return;
+    }
+    { extern bool g_tradeOpen;
+      if (g_tradeOpen) {
+        tradeScreen().handleInput(s, uiPressed, uiHeld);
+        runTicks(s, 0, 128, 128);
+        return;
+    } }
+    if (g_enchOpen) {
+        enchantScreen().handleInput(s, uiPressed, uiHeld);
         runTicks(s, 0, 128, 128);
         return;
     }
@@ -421,6 +494,7 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
     if (pressed & PSP_CTRL_SELECT) {
         g_paused = true;
         g_pauseSel = 0;
+        { extern bool g_achOpen; g_achOpen = false; }
 
         soundStopAll();
         return;
@@ -488,9 +562,11 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
             g_dropCharge = -1.0f;
         }
     }
+    // (L + R held together arrives here as ACT_INVENTORY, see controlSchemeCombos)
     if (((pressed & PSP_CTRL_LTRIGGER) && g_level.player->inventory->selected == HOTBAR_SLOTS)
         || (pressed & ACT_INVENTORY)) {
         g_invOpen = true;
+        achUnlock(ACH_OPEN_INVENTORY);
         soundPlay("random.click", 1.0f, 1.0f);
         g_invHeaderSel = -1;
         int tgt = (g_level.player->inventory->selected < HOTBAR_SLOTS) ? g_level.player->inventory->selected : 0;

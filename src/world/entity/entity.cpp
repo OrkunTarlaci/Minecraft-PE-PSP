@@ -553,9 +553,8 @@ bool Entity::load(CompoundTag* tag) {
     if (Mth::abs(zd) > 10.0f) zd = 0;
 
     float xx = pos->getFloat(0), yy = pos->getFloat(1), zz = pos->getFloat(2);
-    const float padding = bbWidth * 0.5f + 0.001f;
 #if WORLD_SIZE_CHUNKS
-
+    const float padding = bbWidth * 0.5f + 0.001f;
     const float lim = (float)(WORLD_SIZE_CHUNKS * CHUNK_SX);
     xx = Mth::clamp(xx, padding, lim - padding);
     zz = Mth::clamp(zz, padding, lim - padding);

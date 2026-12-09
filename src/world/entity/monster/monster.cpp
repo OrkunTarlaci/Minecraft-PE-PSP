@@ -92,7 +92,17 @@ bool Monster::isDarkEnoughToSpawn() {
     if (sky < 0) sky = 0;
     if (sky > sharedRandom.nextInt(32)) return false;
 
-    return lightRawAt(level->w, xt, yt, zt) <= sharedRandom.nextInt(8);
+    // The rendered night is capped at a darkening of 8 so it stays playable,
+    // which left open ground at light 7 and almost nothing spawned (7 <= rand(8)
+    // one time in eight). Spawning uses Java's full darkening of 11 instead.
+    float td = worldTimeOfDay(level->w->dayTime, 1.0f);
+    float br = 1.0f - (cosf(td * 2.0f * 3.14159265f) * 2.0f + 0.5f);
+    if (br < 0.0f) br = 0.0f;
+    if (br > 1.0f) br = 1.0f;
+    int s = lightSkyGet(level->w, xt, yt, zt) - (int)(br * 11.0f);
+    if (s < 0) s = 0;
+    const int b = lightBlockGet(level->w, xt, yt, zt);
+    return (s > b ? s : b) <= sharedRandom.nextInt(8);
 }
 
 void Monster::aiStep() {

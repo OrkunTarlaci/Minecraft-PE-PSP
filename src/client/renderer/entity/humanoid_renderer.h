@@ -9,7 +9,7 @@ class HumanoidRenderer : public EntityRenderer {
 public:
 
     explicit HumanoidRenderer(const char* texPath, bool thin = false, bool bow = false,
-                              short holdItem = 0);
+                              short holdItem = 0, float scale = 1.0f);
     virtual void render(Entity* entity, float x, float y, float z, float rot, float a);
 
 private:
@@ -19,6 +19,7 @@ private:
     bool    thin;
     bool    bow;
     short   holdItem;
+    float   scale;
 };
 
 #endif

@@ -24,7 +24,7 @@ public:
 
     static const int ENTITY_POOL = 96;
 
-    static const unsigned ENTITY_SLOT = 2688;
+    static const unsigned ENTITY_SLOT = 2752;
     static bool  hasFreeSlot();
     static int   freeSlots();
     static void* operator new(size_t n);
@@ -203,6 +203,7 @@ public:
     bool sneaking;
 
     static Random sharedRandom;
+    bool isFireImmune() const { return fireImmune; }
 
 protected:
     int airCapacity;

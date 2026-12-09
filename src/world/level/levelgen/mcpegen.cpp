@@ -1,3 +1,5 @@
+#include <cstdio>
+#include "world/level/levelgen/stronghold.h"
 #include "world/level/levelgen/mcpegen.h"
 #include "world/level/chunk/chunk_cache.h"
 #include "world/level/levelgen/features.h"
@@ -13,6 +15,10 @@
 
 #include "world/level/levelgen/mcpegen_internal.h"
 #include "world/level/levelgen/biome.h"
+#include "world/level/dimension.h"
+#include "world/entity/npc/village_life.h"
+#include "world/entity/entity_types.h"
+#include "world/level/levelgen/Random.h"
 
 #define MCPE_DEPTH    128
 #define NCELL_W       4
@@ -29,15 +35,16 @@ McpeGen::McpeGen(long seed)
     scaleNoise(&random, 10), depthNoise(&random, 16), forestNoise(&random, 8),
     temperatureMap(&rndTemp, 4), downfallMap(&rndDownfall, 4), noiseMap(&rndNoise, 2),
     rndSky((long)((unsigned int)seed * 7919u)), skyBottom0(&rndSky, 8), skyBottom1(&rndSky, 8),
+    rndDesert((long)((unsigned int)seed * 77777u)), desertMap(&rndDesert, 2),
     mSky(false),
     buffer(0), pnr(0), ar(0), br(0), sr(0), dr(0),
-    rawTemp(0), rawDownfall(0), rawNoise(0), worldSeed(seed)
+    rawTemp(0), rawDownfall(0), rawNoise(0), rawDesert(0), worldSeed(seed)
 {
     buffer = new float[1024];
 }
 McpeGen::~McpeGen() {
     delete[] buffer; delete[] pnr; delete[] ar; delete[] br; delete[] sr; delete[] dr;
-    delete[] rawTemp; delete[] rawDownfall; delete[] rawNoise;
+    delete[] rawTemp; delete[] rawDownfall; delete[] rawNoise; delete[] rawDesert;
 }
 
 float* McpeGen::getHeights(int x, int y, int z, int xSize, int ySize, int zSize) {
@@ -90,6 +97,8 @@ float* McpeGen::getHeights(int x, int y, int z, int xSize, int ySize, int zSize)
             depth = depth * ySize / 16;
 
             float yCenter = ySize / 2.0f + depth * 4;
+            // swamps lie low and flat, half in shallow water (sea level 63)
+            const float swamp = mSky ? 0.0f : swampWeight(temperature, downfall);
 
             pp++;
 
@@ -106,7 +115,15 @@ float* McpeGen::getHeights(int x, int y, int z, int xSize, int ySize, int zSize)
                 if (v < 0) val = bb;
                 else if (v > 1) val = cc;
                 else val = bb + (cc - bb) * v;
-                val -= yOffs;
+                if (swamp > 0.0f) {
+                    // hummocks of a block or two: ground just above and
+                    // just under the water
+                    float bump = (bb + (cc - bb) * (v < 0 ? 0 : v > 1 ? 1 : v)) / 16.0f;
+                    if (bump < -1.6f) bump = -1.6f;
+                    if (bump > 1.6f) bump = 1.6f;
+                    const float flat = (62.9f - (float)(yy * NCELL_H) + bump) * 0.35f;
+                    val = (val - yOffs) * (1.0f - swamp) + flat * swamp;
+                } else val -= yOffs;
 
                 if (yy > ySize - 4) {
                     float slide = (yy - (ySize - 4)) / (4 - 1.0f);
@@ -166,7 +183,7 @@ void McpeGen::prepareChunk(World* w, int chunkX, int chunkZ) {
                             float temp = mTemp[lx * 16 + lz];
                             unsigned char id;
                             if (val > 0)        id = BLOCK_STONE;
-                            else if (gy < 64)   id = (temp < 0.5f && gy >= 63) ? BLOCK_ICE : BLOCK_CALM_WATER;
+                            else if (gy < 64)   id = (temp < 0.38f && gy >= 63) ? BLOCK_ICE : BLOCK_CALM_WATER;
                             else                id = BLOCK_AIR;
 
                             blockPut(w, gx, gy, gz, id);
@@ -216,11 +233,16 @@ void McpeGen::prepareSkyChunk(World* w, int chunkX, int chunkZ) {
         unsigned char col[WORLD_H];
         for (int y = 0; y < WORLD_H; y++) col[y] = BLOCK_AIR;
 
+#if WORLD_SIZE_CHUNKS
         float ex = fabsf((float)gx / (float)(WORLD_W - 1) - 0.5f) * 2.0f;
         float ez = fabsf((float)gz / (float)(WORLD_D - 1) - 0.5f) * 2.0f;
         float edge = ex > ez ? ex : ez;
         if (edge > 1.0f) edge = 1.0f;
         edge = edge * edge * edge;
+#else
+        // Infinite world: there is no edge, so the islands never taper off.
+        const float edge = 0.0f;
+#endif
 
         for (int L = 0; L < 2; L++) {
 
@@ -379,6 +401,38 @@ bool McpeGen::postProcessPhase(World* w, int chunkX, int chunkZ, int phase) {
     case 2: {
     BiomeId biome = (BiomeId)mPhaseBiome;
 
+    // Villages go down before the trees so trees grow around the houses rather
+    // than being cut through by them. Own Random: the decoration sequence below
+    // is unchanged.
+    if (!mSky) villageCell(w, chunkX, chunkZ);
+    if (!mSky) strongholdCell(w, worldSeed, chunkX, chunkZ);
+    if (!mSky) templeCell(w, chunkX, chunkZ);
+    // Java lays a herd down with 1 in 10 new chunks (its "creature
+    // probability"): that is where nearly all the animals of a world come
+    // from. Own Random, so the decoration below stays as it was.
+    if (!mSky && g_dimension == DIM_OVERWORLD) {
+        Random ar((long)(worldSeed ^ (chunkX * 341873128712L + chunkZ * 132897987541L) ^ 0x414E494DL));
+        if (biome != B_DESERT && ar.nextInt(10) == 0) {
+            int kind, n;
+            const int roll = ar.nextInt(48);
+            if (biome == B_TAIGA && roll < 10)                         { kind = EntityTypes::IdWolf; n = 2 + ar.nextInt(3); }
+            else if ((biome == B_PLAINS || biome == B_SAVANNA) && roll < 8) { kind = biome == B_PLAINS && ar.nextInt(5) == 0 ? EntityTypes::IdDonkey : EntityTypes::IdHorse; n = 2 + ar.nextInt(4); }
+            else if (biome == B_RAIN && roll < 8)                      { kind = EntityTypes::IdOcelot; n = 1 + ar.nextInt(2); }
+            else {
+                const int r2 = ar.nextInt(40);   // sheep 12, pig 10, chicken 10, cow 8
+                kind = r2 < 12 ? EntityTypes::IdSheep : r2 < 22 ? EntityTypes::IdPig : r2 < 32 ? EntityTypes::IdChicken : EntityTypes::IdCow;
+                n = 4;
+            }
+            const int x0 = xo + ar.nextInt(16), z0 = zo + ar.nextInt(16);
+            for (int i = 0; i < n; i++) {
+                int x = x0 + ar.nextInt(5) - ar.nextInt(5), z = z0 + ar.nextInt(5) - ar.nextInt(5);
+                if (x < xo) x = xo; if (x > xo + 15) x = xo + 15;
+                if (z < zo) z = zo; if (z > zo + 15) z = zo + 15;
+                villageQueueSpawn(VL_WILD, kind, x, 0, z);
+            }
+        }
+    }
+
     float fss = 0.5f;
     int oFor = (int)((forestNoise.getValue(xo * fss, zo * fss) / 8 + random.nextFloat() * 4 + 4) / 3);
     int forests = 0;
@@ -387,6 +441,7 @@ bool McpeGen::postProcessPhase(World* w, int chunkX, int chunkZ, int phase) {
     if (biome == B_RAIN)     forests += oFor + 2;
     if (biome == B_SEASONAL) forests += oFor + 1;
     if (biome == B_TAIGA)    forests += oFor + 1;
+    if (biome == B_SWAMP)    forests += 3;
     if (biome == B_DESERT)   forests -= 20;
     if (biome == B_TUNDRA)   forests -= 20;
     if (biome == B_PLAINS)   forests -= 20;
@@ -403,6 +458,8 @@ bool McpeGen::postProcessPhase(World* w, int chunkX, int chunkZ, int phase) {
         } else if (biome == B_RAIN) {
             random.nextInt(3);
             treeOak(w, random, tx, ty, tz);
+        } else if (biome == B_SWAMP) {
+            treeSwamp(w, random, tx, ty, tz);
         } else {
             random.nextInt(10);
             treeOak(w, random, tx, ty, tz);
@@ -431,6 +488,29 @@ bool McpeGen::postProcessPhase(World* w, int chunkX, int chunkZ, int phase) {
 
     #define PUMPKIN_PATCH_ODDS 96
     if (extraVeg && random.nextInt(PUMPKIN_PATCH_ODDS) == 0) { int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8; pumpkinFeature(w, random, x, y, z); }
+
+    if (biome == B_SWAMP) {
+        // swamps: more mushrooms, and shallow ponds sunk into the low grass
+        if (random.nextInt(2) == 0) { int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8; mushroomFeature(w, random, x, y, z, BLOCK_MUSHROOM_BROWN); }
+        if (random.nextInt(4) == 0) { int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8; mushroomFeature(w, random, x, y, z, BLOCK_MUSHROOM_RED); }
+        for (int i = 0; i < 10; i++) {
+            int px = xo + random.nextInt(16) + 8, pz = zo + random.nextInt(16) + 8;
+            for (int k = 0; k < 5; k++) {
+                const int x = px + random.nextInt(3) - 1, z = pz + random.nextInt(3) - 1;
+                const int y = heightmapAt(w, x, z) - 1;
+                if (y < 61 || y > 65 || worldBlock(w, x, y, z) != BLOCK_GRASS) continue;
+                if (worldBlock(w, x, y + 1, z) != BLOCK_AIR) continue;
+                bool walled = true;
+                static const int N4[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+                for (int n = 0; n < 4 && walled; n++) {
+                    const unsigned char b = worldBlock(w, x + N4[n][0], y, z + N4[n][1]);
+                    walled = isWaterId(b) || (b != BLOCK_AIR && b != BLOCK_LEAVES);
+                }
+                if (!walled || !isSolidGen(worldBlock(w, x, y - 1, z))) continue;
+                setBlock(w, x, y, z, BLOCK_CALM_WATER);
+            }
+        }
+    }
 
     int cacti = (biome == B_DESERT) ? 5 : 0;
     for (int i = 0; i < cacti; i++) { int x = xo + random.nextInt(16) + 8, y = random.nextInt(128), z = zo + random.nextInt(16) + 8; cactusFeature(w, random, x, y, z); }
@@ -488,11 +568,91 @@ void worldGenInit(long seed, int genMask) {
     g_skyLavaLakes = 0;
     g_skyWaterLakes = 0;
     if (g_gen && g_genSeed == seed) { g_genMask = genMask; return; }
+    { extern void biomeTintReset(); biomeTintReset(); }
     worldGenFree();
     g_gen = new (std::nothrow) McpeGen(seed);
     g_genSeed = seed;
     g_genMask = genMask;
+#ifdef VILLAGE_DEBUG
+    if (g_gen) g_gen->villageDebugDump();
+#endif
 }
+
+long worldGenSeed() { return g_genSeed; }
+
+// Climate at one column, the same sums as McpeGen::computeBiome, into private
+// buffers so a chunk being generated keeps its own arrays.
+static bool climateAt(int x, int z, float* outT, float* outD) {
+    if (!g_gen) return false;
+    float bt[4], bd[4], bn[4], bz[4];   // local: the mesher calls this off the gen thread
+    g_gen->temperatureMap.getRegion(bt, x, z, 1, 1, BIOME_TEMP_SCALE, BIOME_TEMP_SCALE, 0.25f);
+    g_gen->downfallMap.getRegion(bd, x, z, 1, 1, BIOME_DOWN_SCALE, BIOME_DOWN_SCALE, 0.3333f);
+    g_gen->noiseMap.getRegion(bn, x, z, 1, 1, BIOME_NOISE_SCALE, BIOME_NOISE_SCALE, 0.588f);
+    const float noise = bn[0] * 1.1f + 0.5f;
+    float t = (bt[0] * 0.15f + 0.7f) * 0.99f + noise * 0.01f;
+    float d = (bd[0] * 0.15f + 0.5f) * 0.998f + noise * 0.002f;
+    t = 1 - ((1 - t) * (1 - t));
+    if (t < 0) t = 0;
+    if (d < 0) d = 0;
+    if (t > 1) t = 1;
+    if (d > 1) d = 1;
+    g_gen->desertMap.getRegion(bz, x, z, 1, 1, GREAT_DESERT_SCALE, GREAT_DESERT_SCALE, 0.5f);
+    applyGreatDesert(bz[0], t, d);
+    *outT = t; *outD = d;
+    return true;
+}
+
+int worldBiomeAt(int x, int z) {
+    float t, d;
+    if (!climateAt(x, z, &t, &d)) return -1;
+    return (int)classifyBiome(t, d);
+}
+
+float swampWeight(float t, float dt) {
+    // classifyBiome: swamp when d * t > 0.42 and t < 0.80
+    float a = (dt - 0.40f) / 0.06f, b = (0.82f - t) / 0.06f;
+    if (a < 0) a = 0; if (a > 1) a = 1;
+    if (b < 0) b = 0; if (b > 1) b = 1;
+    return a * b;
+}
+
+float worldSwampWeight(int x, int z) {
+    float t, d;
+    if (!climateAt(x, z, &t, &d)) return 0.0f;
+    return swampWeight(t, d * t);
+}
+
+#ifdef AUTOSTART_WORLD
+// Test builds: raw climate (temperature, downfall) at the centre of every
+// chunk in an 80 x 80 chunk square, at two biome zooms, for tuning the biome
+// table offline.
+void biomeClimateDump() {
+    if (!g_gen) return;
+    FILE* f = fopen("climate.txt", "w");
+    if (!f) return;
+    static float bt[4], bd[4], bn[4];
+    const float zooms[2] = { 2.0f, 1.0f };
+    for (int zi = 0; zi < 2; zi++)
+        for (int cz = -40; cz < 40; cz++)
+            for (int cx = -40; cx < 40; cx++) {
+                const int x = cx * 16 + 8, z = cz * 16 + 8;
+                const float zm = zooms[zi];
+                g_gen->temperatureMap.getRegion(bt, x, z, 1, 1, zm / 80.0f, zm / 80.0f, 0.25f);
+                g_gen->downfallMap.getRegion(bd, x, z, 1, 1, zm / 40.0f, zm / 40.0f, 0.3333f);
+                g_gen->noiseMap.getRegion(bn, x, z, 1, 1, 0.25f, 0.25f, 0.588f);
+                float noise = bn[0] * 1.1f + 0.5f;
+                float temperature = (bt[0] * 0.15f + 0.7f) * 0.99f + noise * 0.01f;
+                float downfall = (bd[0] * 0.15f + 0.5f) * 0.998f + noise * 0.002f;
+                temperature = 1 - ((1 - temperature) * (1 - temperature));
+                if (temperature < 0) temperature = 0;
+                if (downfall < 0) downfall = 0;
+                if (temperature > 1) temperature = 1;
+                if (downfall > 1) downfall = 1;
+                fprintf(f, "%d %d %d %.4f %.4f\n", zi, cx, cz, temperature, downfall);
+            }
+    fclose(f);
+}
+#endif
 
 void worldGenFree() {
     delete g_gen; g_gen = 0;
@@ -502,6 +662,8 @@ void chunkGenerateTerrain(World* w, int cx, int cz) {
     if (!g_gen) return;
 
     g_gen->random.setSeed((long)(int)((unsigned int)cx * 341872712u + (unsigned int)cz * 132899541u));
+    if (g_dimension == DIM_NETHER) { g_gen->netherChunk(w, cx, cz); return; }
+    if (g_dimension == DIM_END)    { g_gen->endChunk(w, cx, cz); return; }
     g_gen->mSky = activeLevelSource().floatingIslands();
     g_gen->computeBiome(cx, cz);
     g_gen->prepareChunk(w, cx, cz);
@@ -513,6 +675,8 @@ void chunkGenerateTerrain(World* w, int cx, int cz) {
 
 bool chunkPostProcessPhase(World* w, int cx, int cz, int phase) {
     if (!g_gen) return true;
+    if (g_dimension == DIM_NETHER) return g_gen->netherPost(w, cx, cz, phase);
+    if (g_dimension == DIM_END)    return true;
     g_gen->mSky = activeLevelSource().floatingIslands();
     return g_gen->postProcessPhase(w, cx, cz, phase);
 }
@@ -522,13 +686,48 @@ void worldGenerateMCPE(World* w, long seed, int genMask) {
     worldGenerateWindow(w);
 }
 
+// Some new worlds start in a desert: one seed in four looks outward from the
+// usual start for a desert chunk on dry land and centres the first window on it.
+static bool findDesertStart(int* outCx, int* outCz) {
+    if (!g_gen || g_dimension != DIM_OVERWORLD || activeLevelSource().floatingIslands() ||
+        activeLevelSource().skyblock()) return false;
+    const unsigned int h = (unsigned int)g_genSeed * 2654435761u ^ 0x44455354u;
+    if ((h >> 7) % 4u != 0u) return false;
+    const int c0 = WORLD_CHUNKS_X / 2;
+    for (int r = 0; r <= 96; r += 4)
+        for (int dz = -r; dz <= r; dz += 4)
+            for (int dx = -r; dx <= r; dx += 4) {
+                if (dx != -r && dx != r && dz != -r && dz != r) continue;
+                const int cx = c0 + dx, cz = c0 + dz;
+                g_gen->computeBiome(cx, cz);
+                if (classifyBiome(g_gen->mTemp[8 * 16 + 8], g_gen->mDownfall[8 * 16 + 8]) != B_DESERT) continue;
+                // MCPE has no ocean biome: want land around the centre
+                const float* g = g_gen->getHeights(cx * 4, 0, cz * 4, 5, 17, 5);
+                int solid = 0;
+                for (int xx = 0; xx < 5; xx++)
+                    for (int zz = 0; zz < 5; zz++)
+                        if (g[(xx * 5 + zz) * 17 + 8] > 0) solid++;
+                if (solid < 22) continue;
+                *outCx = cx; *outCz = cz;
+                return true;
+            }
+    return false;
+}
+
 void worldGenerateWindow(World* w) {
 
     const int side = worldFitsInWindow(w) ? WORLD_SIZE_CHUNKS : WORLD_CHUNKS_X;
+    int ocx = 0, ocz = 0;
+    int dcx, dcz;
+    if (!worldFitsInWindow(w) && findDesertStart(&dcx, &dcz)) {
+        ocx = dcx - side / 2; ocz = dcz - side / 2;
+        extern int g_startCx, g_startCz;
+        g_startCx = dcx; g_startCz = dcz;
+    }
     int totalChunks = side * side;
     int doneChunks = 0;
-    for (int cz = 0; cz < side; cz++)
-    for (int cx = 0; cx < side; cx++) {
+    for (int cz = ocz; cz < ocz + side; cz++)
+    for (int cx = ocx; cx < ocx + side; cx++) {
         worldGetChunk(w, cx, cz);
         doneChunks++;
         g_terrainProgress = (doneChunks * 50) / totalChunks;

@@ -35,13 +35,10 @@ void PigZombie::tick() {
 
 Entity* PigZombie::findAttackTarget() {
     if (stunedTime != 0) return 0;
-    Entity* t = Monster::findAttackTarget();
-    if (angerTime == 0) {
-
-        if (t && t->distanceTo(x, y, z) < 5.0f) return t;
-        return 0;
-    }
-    return t;
+    // neutral, as in Java: only a pigman that was hit (or saw one of its
+    // kin get hit nearby) goes after the player
+    if (angerTime == 0) return 0;
+    return Monster::findAttackTarget();
 }
 
 void PigZombie::alert(Entity* target) {

@@ -5,6 +5,58 @@
 #include "world/level/world.h"
 #include "world/level/tile/fire.h"
 #include <string.h>
+#include <math.h>
+#include "world/level/levelgen/mcpegen.h"
+#include "world/level/dimension.h"
+
+// Swamp colouring (Java: grass and foliage 0x6A7039 in swamps). The swamp
+// weight comes from the climate noise, sampled at the corners of 4 x 4 block
+// cells and cached per chunk column, then blended across the edge.
+namespace {
+struct SwampCell { int cx, cz; bool valid; float w[5][5]; };
+SwampCell s_swamp[64];
+
+float swampAt(int gx, int gz) {
+    if (g_dimension != DIM_OVERWORLD) return 0.0f;
+    const int cx = gx >> 4, cz = gz >> 4;
+    SwampCell& c = s_swamp[((unsigned)(cx * 31 + cz)) & 63u];
+    if (!c.valid || c.cx != cx || c.cz != cz) {
+        bool any = false;
+        for (int i = 0; i < 5; i++)
+            for (int j = 0; j < 5; j++) {
+                c.w[i][j] = worldSwampWeight(cx * 16 + i * 4, cz * 16 + j * 4);
+                if (c.w[i][j] > 0) any = true;
+            }
+        if (!any) memset(c.w, 0, sizeof(c.w));
+        c.cx = cx; c.cz = cz; c.valid = true;
+    }
+    const int lx = gx & 15, lz = gz & 15;
+    const int i = lx >> 2, j = lz >> 2;
+    const float fx = (lx & 3) / 4.0f, fz = (lz & 3) / 4.0f;
+    const float a = c.w[i][j] + (c.w[i + 1][j] - c.w[i][j]) * fx;
+    const float b = c.w[i][j + 1] + (c.w[i + 1][j + 1] - c.w[i][j + 1]) * fx;
+    return a + (b - a) * fz;
+}
+
+inline unsigned int lerpABGR(unsigned int a, unsigned int b, float t) {
+    unsigned int out = a & 0xFF000000u;
+    for (int s = 0; s < 24; s += 8) {
+        const int ca = (a >> s) & 0xFF, cb = (b >> s) & 0xFF;
+        out |= (unsigned int)(ca + (int)((cb - ca) * t)) << s;
+    }
+    return out;
+}
+}
+
+// grass, tall grass and oak / jungle leaves take the swamp colour
+unsigned int biomeTint(unsigned int tint, int gx, int gz) {
+    if (tint != 0xFF6BBD7Cu && tint != 0xFF18B548u && tint != 0xFF05BC29u) return tint;
+    const float s = swampAt(gx, gz);
+    if (s <= 0.0f) return tint;
+    return lerpABGR(tint, 0xFF39706Au, s);
+}
+
+void biomeTintReset() { for (int i = 0; i < 64; i++) s_swamp[i].valid = false; }
 
 static const unsigned char kFaceUV[6][4][2] = {
 
@@ -139,6 +191,7 @@ int emitCross(ChunkVertex* out, int n, int gx, int y, int gz, unsigned char id,
                      unsigned char data, unsigned int bright, bool jitter) {
     int col, row; unsigned int tint;
     tileForBlock(id, data, 0, &col, &row, &tint);
+    tint = biomeTint(tint, gx, gz);
 
     const float HT = TILE_UV / 32.0f;
     float u0 = col * TILE_UV + HT, v0 = row * TILE_UV + HT;
@@ -158,6 +211,67 @@ int emitCross(ChunkVertex* out, int n, int gx, int y, int gz, unsigned char id,
     float B[4][3] = { {x0, yt, z1}, {x0, yb, z1}, {x1, yb, z0}, {x1, yt, z0} };
     n = writeQuadDouble(out, n, A, UV, color);
     n = writeQuadDouble(out, n, B, UV, color);
+    return n;
+}
+
+// Flower pot: a 6x6x6 pot (1px walls) with dirt at 4/16 and, by data, the
+// plant in it - drawn like the plant itself, lifted 4/16 (as Java does).
+int emitDragonEgg(const World* w, int gx, int y, int gz, ChunkVertex* out, int n) {
+    // Java 1.8 RenderBlocks dragon egg: 8 stacked slabs, widest near the bottom third.
+    static const unsigned char L[8][4] = {
+        { 6, 10, 15, 16 }, { 5, 11, 14, 15 }, { 5, 11, 13, 14 }, { 3, 13, 11, 13 },
+        { 2, 14, 8, 11 },  { 1, 15, 3, 8 },   { 2, 14, 1, 3 },   { 3, 13, 0, 1 },
+    };
+    const float p = 1.0f / 16.0f;
+    for (int i = 0; i < 8; i++) {
+        float a = L[i][0] * p, b = L[i][1] * p, y0 = L[i][2] * p, y1 = L[i][3] * p;
+        n = emitPartialBox(w, gx, y, gz, BLOCK_DRAGON_EGG, 0, a, y0, a, b, y1, b,
+                           boxBoundaryMask(a, y0, a, b, y1, b), 0, out, n, true);
+    }
+    return n;
+}
+
+int emitFlowerPot(const World* w, int gx, int y, int gz, unsigned char data, unsigned int bright, ChunkVertex* out, int n) {
+    const unsigned char id = BLOCK_FLOWER_POT;
+    const float p = 1.0f / 16.0f;
+    const float B[4][6] = {
+        { 5*p, 0, 5*p,   11*p, 6*p, 6*p },
+        { 5*p, 0, 10*p,  11*p, 6*p, 11*p },
+        { 5*p, 0, 6*p,   6*p, 6*p, 10*p },
+        { 10*p, 0, 6*p,  11*p, 6*p, 10*p },
+    };
+    for (int i = 0; i < 4; i++)
+        n = emitPartialBox(w, gx, y, gz, id, data, B[i][0], B[i][1], B[i][2], B[i][3], B[i][4], B[i][5],
+                           boxBoundaryMask(B[i][0], B[i][1], B[i][2], B[i][3], B[i][4], B[i][5]), 0, out, n, true);
+    n = emitPartialBox(w, gx, y, gz, BLOCK_DIRT, 0, 6*p, 0, 6*p, 10*p, 4*p, 10*p,
+                       0, ~(1 << F_TOP) & 63, out, n, true);
+
+    unsigned char pid = 0, pd = 0;
+    flowerPotPlant(data, &pid, &pd);
+    if (!pid) return n;
+    if (pid == BLOCK_CACTUS)
+        return emitPartialBox(w, gx, y, gz, BLOCK_CACTUS, 0, 6*p, 4*p, 6*p, 10*p, 1.0f, 10*p,
+                              boxBoundaryMask(6*p, 4*p, 6*p, 10*p, 1.0f, 10*p), 1 << F_DOWN, out, n, true);
+
+    int col, row; unsigned int tint;
+    tileForBlock(pid, pd, 0, &col, &row, &tint);
+    const float HT = TILE_UV / 32.0f;
+    float u0 = col * TILE_UV + HT, v0 = row * TILE_UV + HT;
+    float u1 = (col + 1) * TILE_UV - HT, v1 = (row + 1) * TILE_UV - HT;
+    unsigned int color = mulColor(bright, tint);
+    // Java draws the plant at 3/4 size inside the pot; this game's mushroom
+    // sprites are much smaller than Java's, so they keep their full size or
+    // the cap would sink below the rim
+    const bool mush = pid == BLOCK_MUSHROOM_RED || pid == BLOCK_MUSHROOM_BROWN;
+    const float hs = mush ? 0.5f : 0.375f, ph = mush ? 1.0f : 0.75f;
+    float x0 = gx + 0.5f - hs, x1 = gx + 0.5f + hs;
+    float z0 = gz + 0.5f - hs, z1 = gz + 0.5f + hs;
+    float yb = y + 4 * p, yt = y + 4 * p + ph;
+    const float UV[4][2] = { {u0, v0}, {u0, v1}, {u1, v1}, {u1, v0} };
+    float A[4][3] = { {x0, yt, z0}, {x0, yb, z0}, {x1, yb, z1}, {x1, yt, z1} };
+    float C[4][3] = { {x0, yt, z1}, {x0, yb, z1}, {x1, yb, z0}, {x1, yt, z0} };
+    n = writeQuadDouble(out, n, A, UV, color);
+    n = writeQuadDouble(out, n, C, UV, color);
     return n;
 }
 
@@ -316,7 +430,8 @@ static inline bool isNoMipLayerId(unsigned char id) {
     return isCrossShaped(id)
         || id == BLOCK_FIRE || isLadder(id) || isRail(id) || id == BLOCK_BED || isTorch(id)
         || isPane(id) || isDoor(id) || isTrapdoor(id)
-        || id == BLOCK_CACTUS || isGlass(id) || id == BLOCK_CAKE;
+        || id == BLOCK_CACTUS || isGlass(id) || isPortalBlock(id) || id == BLOCK_CAKE || id == BLOCK_ENCHANT_TABLE
+        || id == BLOCK_CAULDRON || id == BLOCK_FLOWER_POT || id == BLOCK_DRAGON_EGG;
 }
 
 bool sectionCannotEmit(const World* w, int ox, int oz, int si) {
@@ -434,9 +549,10 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
             continue;
         }
 
-        if (layer == 0 && isCarpet(id)) {
+        if (layer == 0 && (isCarpet(id) || isPlate(id))) {
             if (out && n + 36 > cap) return -1;
-            if (out) n = emitCarpet(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n);
+            if (out) n = isPlate(id) ? emitPlate(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n)
+                                     : emitCarpet(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n);
             else n += 36;
             continue;
         }
@@ -484,6 +600,26 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
             n = emitCake(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n);
             continue;
         }
+        if (layer == 3 && id == BLOCK_CAULDRON) {
+            if (out && n + CAULDRON_VERTS > cap) return -1;
+            n = emitCauldron(w, gx, y, gz, worldData(w, gx, y, gz), out, n);
+            continue;
+        }
+        if (layer == 3 && id == BLOCK_FLOWER_POT) {
+            if (out && n + FLOWER_POT_VERTS > cap) return -1;
+            n = emitFlowerPot(w, gx, y, gz, worldData(w, gx, y, gz), g_brightColor[LLB(gx, y, gz)], out, n);
+            continue;
+        }
+        if (layer == 3 && id == BLOCK_DRAGON_EGG) {
+            if (out && n + DRAGON_EGG_VERTS > cap) return -1;
+            n = emitDragonEgg(w, gx, y, gz, out, n);
+            continue;
+        }
+        if (layer == 3 && id == BLOCK_ENCHANT_TABLE) {
+            if (out && n + 36 > cap) return -1;
+            n = emitEnchantTable(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n);
+            continue;
+        }
 
         if (layer == 0 && isFenceGate(id)) {
             if (out && n + FENCE_GATE_VERTS > cap) return -1;
@@ -494,7 +630,7 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
         if (layer == 3 && id == BLOCK_GRASS && LCB(gx, y + 1, gz) != BLOCK_TOPSNOW) {
             if (out && n + 24 > cap) return -1;
             static const int gtri[6] = { 0, 1, 2, 2, 3, 0 };
-            const unsigned int GRASS_TINT = 0xFF6BBD7Cu;
+            const unsigned int GRASS_TINT = biomeTint(0xFF6BBD7Cu, gx, gz);
             const float ou0 = 6 * TILE_UV, ov0 = 2 * TILE_UV;
 
             const float TE = TILE_UV / 128.0f, TILE_INNER = TILE_UV - 2.0f * TE;
@@ -507,6 +643,7 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
                 if (!out) { n += 6; continue; }
                 int col, row; unsigned int tint;
                 tileForBlock(id, worldData(w, gx, y, gz), f, &col, &row, &tint);
+                tint = biomeTint(tint, gx, gz);
                 unsigned int cc[2][2];
                 faceCornerColors(w, lc, llc,
                                  ((((nx - ox + 1) * 18 + (nz - oz + 1)) * 18) + (ny - y0 + 1)),
@@ -527,7 +664,7 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
             continue;
         }
 
-        bool noMipCube = (id == BLOCK_CACTUS) || isGlass(id);
+        bool noMipCube = (id == BLOCK_CACTUS) || isGlass(id) || isPortalBlock(id);
 
         if (layer == 3 && !noMipCube) continue;
 
@@ -550,12 +687,14 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
                 (id == BLOCK_TOPSNOW && nb == BLOCK_TOPSNOW) ||
                 (id == BLOCK_CACTUS && nb == BLOCK_CACTUS) ||
                 (id == BLOCK_GLASS && nb == BLOCK_GLASS) ||
-                (id == BLOCK_ICE && nb == BLOCK_ICE)) continue;
+                (id == BLOCK_ICE && nb == BLOCK_ICE) ||
+                (isPortalBlock(id) && nb == id)) continue;
 
             if (out) {
                 int col, row; unsigned int tint;
                 if (blockData < 0) blockData = worldData(w, gx, y, gz);
                 tileForBlock(id, (unsigned char)blockData, f, &col, &row, &tint);
+                tint = biomeTint(tint, gx, gz);
                 if (id == BLOCK_GRASS && LCB(gx, y + 1, gz) == BLOCK_TOPSNOW) {
                     if (f != F_TOP && f != F_DOWN) { col = 4; row = 4; tint = 0xFFFFFFFFu; }
                 }
@@ -579,6 +718,10 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
                     else if (f == F_RIGHT)   ix = -0.0625f;
                     else if (f == F_BACK)    iz =  0.0625f;
                     else if (f == F_FORWARD) iz = -0.0625f;
+                }
+                if (id == BLOCK_PORTAL) {   // a 4-pixel panel in the middle of the frame, as in Java
+                    if ((blockData & 1) == 0) { if (f == F_BACK) iz = 0.375f; else if (f == F_FORWARD) iz = -0.375f; }
+                    else                      { if (f == F_LEFT) ix = 0.375f; else if (f == F_RIGHT) ix = -0.375f; }
                 }
 
                 static const int tri[6] = { 0, 1, 2, 2, 3, 0 };
@@ -740,6 +883,11 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 no = emitCarpet(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[0], no);
                 continue;
 
+            case BLOCK_STONE_PLATE: case BLOCK_WOOD_PLATE:
+                if (!sinkReserve(&sk, 0, 36)) return -1;
+                no = emitPlate(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[0], no);
+                continue;
+
             case BLOCK_SLAB: case BLOCK_WOOD_SLAB:
             case BLOCK_STAIRS_PLANKS: case BLOCK_STAIRS_COBBLESTONE:
             case BLOCK_STAIRS_SPRUCE: case BLOCK_STAIRS_BIRCH: case BLOCK_STAIRS_JUNGLE:
@@ -780,6 +928,22 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 if (!sinkReserve(&sk, 3, 36)) return -1;
                 nn = emitCake(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[3], nn);
                 continue;
+            case BLOCK_CAULDRON:
+                if (!sinkReserve(&sk, 3, CAULDRON_VERTS)) return -1;
+                nn = emitCauldron(w, gx, y, gz, worldData(w, gx, y, gz), sk.buf[3], nn);
+                continue;
+            case BLOCK_FLOWER_POT:
+                if (!sinkReserve(&sk, 3, FLOWER_POT_VERTS)) return -1;
+                nn = emitFlowerPot(w, gx, y, gz, worldData(w, gx, y, gz), g_brightColor[lightLazy(w, llc, base, gx, y, gz)], sk.buf[3], nn);
+                continue;
+            case BLOCK_DRAGON_EGG:
+                if (!sinkReserve(&sk, 3, DRAGON_EGG_VERTS)) return -1;
+                nn = emitDragonEgg(w, gx, y, gz, sk.buf[3], nn);
+                continue;
+            case BLOCK_ENCHANT_TABLE:
+                if (!sinkReserve(&sk, 3, 36)) return -1;
+                nn = emitEnchantTable(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[3], nn);
+                continue;
 
             case BLOCK_FENCE_GATE:
                 if (!sinkReserve(&sk, 0, FENCE_GATE_VERTS)) return -1;
@@ -790,7 +954,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
         bool leaf = isLeaf(id);
         bool leafTransparent = leaf && !leavesOpaque;
         bool leafOpaqueDst = leaf && !leafTransparent;
-        bool noMip = (id == BLOCK_CACTUS) || isGlass(id) || leafTransparent;
+        bool noMip = (id == BLOCK_CACTUS) || isGlass(id) || isPortalBlock(id) || leafTransparent;
         int layer = leafOpaqueDst ? 2 : noMip ? 3 : 0;
 
         bool grassSide = (id == BLOCK_GRASS) && (lc[base + 1] != BLOCK_TOPSNOW);
@@ -817,10 +981,12 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 (id == BLOCK_TOPSNOW && nb == BLOCK_TOPSNOW) ||
                 (id == BLOCK_CACTUS && nb == BLOCK_CACTUS) ||
                 (id == BLOCK_GLASS && nb == BLOCK_GLASS) ||
-                (id == BLOCK_ICE && nb == BLOCK_ICE)) continue;
+                (id == BLOCK_ICE && nb == BLOCK_ICE) ||
+                (isPortalBlock(id) && nb == id)) continue;
 
             int col, row; unsigned int tint;
             tileForBlock(id, blockData, f, &col, &row, &tint);
+            tint = biomeTint(tint, gx, gz);
             if (id == BLOCK_GRASS && lc[base + 1] == BLOCK_TOPSNOW) {
                 if (f != F_TOP && f != F_DOWN) { col = 4; row = 4; tint = 0xFFFFFFFFu; }
             }
@@ -843,6 +1009,10 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 else if (f == F_RIGHT)   ix = -0.0625f;
                 else if (f == F_BACK)    iz =  0.0625f;
                 else if (f == F_FORWARD) iz = -0.0625f;
+            }
+            if (id == BLOCK_PORTAL) {
+                if ((blockData & 1) == 0) { if (f == F_BACK) iz = 0.375f; else if (f == F_FORWARD) iz = -0.375f; }
+                else                      { if (f == F_LEFT) ix = 0.375f; else if (f == F_RIGHT) ix = -0.375f; }
             }
 
             static const int tri[6] = { 0, 1, 2, 2, 3, 0 };
@@ -872,7 +1042,7 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
             }
 
             if (grassSide && f != F_TOP && f != F_DOWN) {
-                const unsigned int GRASS_TINT = 0xFF6BBD7Cu;
+                const unsigned int GRASS_TINT = biomeTint(0xFF6BBD7Cu, gx, gz);
                 float ou0 = 6 * TILE_UV, ov0 = 2 * TILE_UV;
                 for (int t = 0; t < 6; t++) {
                     int k = tri[t];

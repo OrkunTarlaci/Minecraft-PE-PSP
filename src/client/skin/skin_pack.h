@@ -66,6 +66,16 @@ bool skinPackLoadCape(const SkinPack& p, int idx, Texture* out);
 
 #define SKIN_DEFAULT_COUNT 8
 const char* skinDefaultName(int i);
+
+// "My Skins": loose 64x32 / 64x64 PNG files (from the web, for example) put
+// in data/skins/. The option value for one is "custom:<file name>".
+#define SKIN_MAX_CUSTOM 64
+int         skinCustomScan(void);
+int         skinCustomCount(void);
+const char* skinCustomFile(int i);
+const char* skinCustomName(int i);
+int         skinCustomFind(const char* file);
+bool        skinCustomLoadTexture(const char* file, Texture* out);
 bool        skinDefaultLoadTexture(int i, Texture* out);
 
 #define SKIN_MAX_FAVORITES 10

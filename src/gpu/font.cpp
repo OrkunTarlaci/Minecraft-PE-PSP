@@ -1,4 +1,5 @@
 #include "gpu/font.h"
+#include "client/lang/lang.h"
 #include <cmath>
 
 #include "gpu/sprite.h"
@@ -59,6 +60,7 @@ bool fontLoad(const char* path, Font* out) {
 }
 
 int fontTextInkRows(const Font* f, const char* text) {
+    text = langTr(text);
     int rows = 0;
     for (const unsigned char* p = (const unsigned char*)text; *p; p++) {
         const int b = f->charBottom[*p];
@@ -100,10 +102,12 @@ static void drawGlyphs(const Font* f, float x, float y, const char* text, unsign
 }
 
 void fontDrawText(const Font* f, float x, float y, const char* text, unsigned int color, float scale) {
+    text = langTr(text);
     drawGlyphs(f, x, y, text, color, scale);
 }
 
 void fontDrawTextShadow(const Font* f, float x, float y, const char* text, unsigned int color, float scale) {
+    text = langTr(text);
     unsigned int alphaByte = color & 0xFF000000u;
     unsigned int shadow = ((color & 0x00FCFCFCu) >> 2) | alphaByte;
 
@@ -115,6 +119,7 @@ void fontDrawTextShadow(const Font* f, float x, float y, const char* text, unsig
 void fontDrawTransformed(const Font* f, float x, float y, const char* text,
                          unsigned int color, float rotDeg, float scale,
                          bool centered) {
+    text = langTr(text);
     float len = (float)fontTextWidth(f, text);
     const float a  = rotDeg * 3.14159265f / 180.0f;
     const float cs = cosf(a) * scale, sn = sinf(a) * scale;
@@ -139,6 +144,7 @@ void fontDrawTransformed(const Font* f, float x, float y, const char* text,
 }
 
 int fontTextWidth(const Font* f, const char* text) {
+    text = langTr(text);
     int maxLen = 0, len = 0;
     for (const unsigned char* p = (const unsigned char*)text; *p; p++) {
         if (*p == '\n') {

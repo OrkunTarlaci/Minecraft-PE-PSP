@@ -33,6 +33,11 @@ public:
     int  lastData;
 
     int  flightTime;
+
+    // bow enchantments carried by the arrow
+    unsigned char power = 0, punch = 0;
+    bool flame = false;
+    virtual void awardKillScore(Entity* victim, int amount);
 };
 
 #endif

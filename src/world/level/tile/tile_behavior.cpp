@@ -23,7 +23,7 @@ void heavyTileTick(World* w, int x, int y, int z, unsigned char id) {
 
 bool tileUnobstructedAt(World* w, unsigned char id, int x, int y, int z) {
     Tile* t = Tile::tiles[id];
-    BlockAABB boxes[3];
+    BlockAABB boxes[5];
     int n = t->getAABB(w, x, y, z, boxes);
     for (int i = 0; i < n; i++) {
         AABB box(boxes[i].x0, boxes[i].y0, boxes[i].z0,

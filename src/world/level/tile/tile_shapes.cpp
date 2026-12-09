@@ -169,6 +169,16 @@ int tileShapeBoxes(const World* w, int x, int y, int z, unsigned char id,
 
         SET(out[0], x + 0.0f, y + 0.0f, z + 0.0f, x + 1.0f, y + 0.0625f, z + 1.0f);
         return 1;
+    } else if (id == BLOCK_DRAGON_EGG) {
+        SET(out[0], x + 0.0625f, y + 0.0f, z + 0.0625f, x + 0.9375f, y + 1.0f, z + 0.9375f);
+        return 1;
+    } else if (id == BLOCK_FLOWER_POT) {
+        SET(out[0], x + 0.3125f, y + 0.0f, z + 0.3125f, x + 0.6875f, y + 0.375f, z + 0.6875f);
+        return 1;
+    } else if (isPlate(id)) {
+        const float h = (data & 1) ? 0.03125f : 0.0625f;
+        SET(out[0], x + 0.0625f, y + 0.0f, z + 0.0625f, x + 0.9375f, y + h, z + 0.9375f);
+        return 1;
     } else if (isCropTile(id)) {
 
         float yy1 = (data + 1) / 8.0f;
@@ -191,6 +201,9 @@ int tileShapeBoxes(const World* w, int x, int y, int z, unsigned char id,
         else if (face == 3) SET(out[0], x + 0.0f, y + h0, z + 0.0f, x + 1.0f, y + h1, z + d0);
         else if (face == 4) SET(out[0], x + 1.0f - d0, y + h0, z + 0.0f, x + 1.0f, y + h1, z + 1.0f);
         else                SET(out[0], x + 0.0f, y + h0, z + 0.0f, x + d0, y + h1, z + 1.0f);
+        return 1;
+    } else if (id == BLOCK_ENCHANT_TABLE) {
+        SET(out[0], x + 0.0f, y + 0.0f, z + 0.0f, x + 1.0f, y + 12.0f/16.0f, z + 1.0f);
         return 1;
     } else if (id == BLOCK_CAKE) {
 

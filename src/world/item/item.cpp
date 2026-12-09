@@ -110,28 +110,44 @@ void Item::initItems() {
     new ArmorItem(ITEM_LEGGINGS_GOLD,    ArmorItem::GOLD,    ArmorItem::SLOT_LEGS,  ic(4, 2));
     new ArmorItem(ITEM_BOOTS_GOLD,       ArmorItem::GOLD,    ArmorItem::SLOT_FEET,  ic(4, 3));
 
-    new FoodItem(ITEM_APPLE,           4, false, ic(10, 0));
-    new FoodItem(ITEM_BREAD,           5, false, ic(9,  2));
-    new BowlFoodItem(ITEM_MUSHROOM_STEW, 8,       ic(8,  4));
-    new FoodItem(ITEM_PORKCHOP_RAW,    3, true,  ic(7,  5));
-    new FoodItem(ITEM_PORKCHOP_COOKED, 8, true,  ic(8,  5));
-    new FoodItem(ITEM_MELON,           2, false, ic(13, 6));
-    new FoodItem(ITEM_BEEF_RAW,        3, true,  ic(9,  6));
-    new FoodItem(ITEM_BEEF_COOKED,     8, true,  ic(10, 6));
-    new FoodItem(ITEM_CHICKEN_RAW,     2, true,  ic(9,  7));
-    new FoodItem(ITEM_CHICKEN_COOKED,  6, true,  ic(10, 7));
+    new FoodItem(ITEM_APPLE,           4, false, ic(10, 0), 0.3f);
+    new GoldenAppleItem(ITEM_APPLE_GOLD, ic(11, 0));
+    new FoodItem(ITEM_BREAD,           5, false, ic(9,  2), 0.6f);
+    new BowlFoodItem(ITEM_MUSHROOM_STEW, 6,       ic(8,  4));
+    new FoodItem(ITEM_PORKCHOP_RAW,    3, true,  ic(7,  5), 0.3f);
+    new FoodItem(ITEM_PORKCHOP_COOKED, 8, true,  ic(8,  5), 0.8f);
+    new FoodItem(ITEM_MELON,           2, false, ic(13, 6), 0.3f);
+    new FoodItem(ITEM_BEEF_RAW,        3, true,  ic(9,  6), 0.3f);
+    new FoodItem(ITEM_BEEF_COOKED,     8, true,  ic(10, 6), 0.8f);
+    new FoodItem(ITEM_CHICKEN_RAW,     2, true,  ic(9,  7), 0.3f);
+    new FoodItem(ITEM_CHICKEN_COOKED,  6, true,  ic(10, 7), 0.6f);
+    new FoodItem(ITEM_FISH_RAW,        2, false, ic(9,  5), 0.1f);
+    new FoodItem(ITEM_FISH_COOKED,     5, false, ic(10, 5), 0.6f);
+    new FoodItem(ITEM_SALMON_RAW,      2, false, ic(1,  9), 0.1f);
+    new FoodItem(ITEM_SALMON_COOKED,   6, false, ic(0, 10), 0.8f);
+    new FoodItem(ITEM_CLOWNFISH,       1, false, ic(1, 10), 0.1f);
+    new FoodItem(ITEM_PUFFERFISH,      1, false, ic(2, 10), 0.1f);
+    new FoodItem(ITEM_MUTTON_RAW,      2, true,  ic(3, 10), 0.3f);
+    new FoodItem(ITEM_MUTTON_COOKED,   6, true,  ic(4, 10), 0.8f);
+    new FoodItem(ITEM_SPIDER_EYE,      2, false, ic(11, 8), 0.8f);
 
-    new SeedFoodItem(ITEM_CARROT,      4, BLOCK_CARROTS,  ic(8, 7));
-    new SeedFoodItem(ITEM_POTATO,      1, BLOCK_POTATOES, ic(7, 7));
-    new FoodItem(ITEM_POTATO_BAKED,    6, false, ic(6, 7));
-    new FoodItem(ITEM_PUMPKIN_PIE,     8, false, ic(8, 9));
-    new FoodItem(ITEM_BEETROOT,        1, false, ic(1, 12));
+    new SeedFoodItem(ITEM_CARROT,      3, BLOCK_CARROTS,  ic(8, 7), 0.6f);
+    new SeedFoodItem(ITEM_POTATO,      1, BLOCK_POTATOES, ic(7, 7), 0.3f);
+    new FoodItem(ITEM_POTATO_BAKED,    5, false, ic(6, 7), 0.6f);
+    new FoodItem(ITEM_PUMPKIN_PIE,     8, false, ic(8, 9), 0.3f);
+    new FoodItem(ITEM_BEETROOT,        1, false, ic(1, 12), 0.6f);
 
-    new BowlFoodItem(ITEM_BEETROOT_SOUP, 8,   ic(3, 12));
+    new BowlFoodItem(ITEM_BEETROOT_SOUP, 6,   ic(3, 12));
 
     new SimpleItem(ITEM_ARROW,          ic(5, 2));
     new SimpleItem(ITEM_COAL,           ic(7, 0));
     new SimpleItem(ITEM_DIAMOND,        ic(7, 3));
+    new SimpleItem(ITEM_EMERALD,        ic(10, 11));
+    new SimpleItem(ITEM_ENDER_PEARL,    ic(11, 6), 16);
+    new SimpleItem(ITEM_BLAZE_ROD,      ic(12, 6), 64, 0, true);
+    new SimpleItem(ITEM_BLAZE_POWDER,   ic(13, 9));
+    new SimpleItem(ITEM_EYE_OF_ENDER,   ic(11, 9));
+    new SimpleItem(ITEM_FIRE_CHARGE,    ic(14, 2));
     new SimpleItem(ITEM_IRON_INGOT,     ic(7, 1));
     new SimpleItem(ITEM_GOLD_INGOT,     ic(7, 2));
     new SimpleItem(ITEM_STICK,          ic(5, 3), 64, 0, true);
@@ -150,6 +166,9 @@ void Item::initItems() {
     new SimpleItem(ITEM_PAPER,          ic(10, 3));
     new SimpleItem(ITEM_BOOK,           ic(11, 3));
     new SimpleItem(ITEM_SLIMEBALL,      ic(14, 1));
+    new SimpleItem(ITEM_SADDLE,         ic(8, 6), 1);
+    new SimpleItem(ITEM_GLASS_BOTTLE,   ic(12, 8));
+    new SimpleItem(ITEM_MAGMA_CREAM,    ic(13, 10));
 
     new MinecartItem(ITEM_MINECART);
 
@@ -163,6 +182,8 @@ void Item::initItems() {
     new SimpleItem(ITEM_SUGAR,          ic(13, 0));
 
     (new TileItem(ITEM_CAKE, BLOCK_CAKE, ic(13, 1)))->maxStackSize = 1;
+    new TileItem(ITEM_CAULDRON, BLOCK_CAULDRON, ic(12, 9));
+    new TileItem(ITEM_FLOWER_POT, BLOCK_FLOWER_POT, ic(13, 11));
     new SimpleItem(ITEM_NETHER_BRICK,   ic(5, 9));
     new SimpleItem(ITEM_NETHER_QUARTZ,  ic(5, 10));
 
@@ -174,6 +195,7 @@ void Item::initItems() {
     new DoorItem(ITEM_DOOR_IRON_ITEM, BLOCK_DOOR_IRON, ic(12, 2));
     new BedItem (ITEM_BED_ITEM,       BLOCK_BED,       ic(13, 2));
     new SimpleItem(ITEM_CAMERA,          ic(0, 14), 1);
+    new SimpleItem(ITEM_GOLD_NUGGET,     ic(12, 7));
 
     new SeedItem(ITEM_SEEDS_WHEAT, BLOCK_WHEAT, ic(9, 0));
     new SeedItem(ITEM_SEEDS_MELON, BLOCK_MELON_STEM, ic(14, 3));
@@ -217,6 +239,8 @@ void Item::initItems() {
             { ITEM_POTATO_BAKED, 4 }, { ITEM_PUMPKIN_PIE, 4 },
             { ITEM_BEETROOT, 4 }, { ITEM_SEEDS_BEETROOT, 4 }, { ITEM_BEETROOT_SOUP, 4 },
             { ITEM_PORKCHOP_RAW, 4 }, { ITEM_PORKCHOP_COOKED, 4 },
+            { ITEM_SALMON_RAW, 4 }, { ITEM_SALMON_COOKED, 4 }, { ITEM_CLOWNFISH, 4 }, { ITEM_PUFFERFISH, 4 },
+            { ITEM_MUTTON_RAW, 4 }, { ITEM_MUTTON_COOKED, 4 },
             { ITEM_HELMET_CLOTH, 4 }, { ITEM_CHESTPLATE_CLOTH, 4 }, { ITEM_LEGGINGS_CLOTH, 4 }, { ITEM_BOOTS_CLOTH, 4 },
             { ITEM_HELMET_CHAIN, 4 }, { ITEM_CHESTPLATE_CHAIN, 4 }, { ITEM_LEGGINGS_CHAIN, 4 }, { ITEM_BOOTS_CHAIN, 4 },
             { ITEM_HELMET_IRON, 4 }, { ITEM_CHESTPLATE_IRON, 4 }, { ITEM_LEGGINGS_IRON, 4 }, { ITEM_BOOTS_IRON, 4 },
@@ -240,11 +264,11 @@ void Item::initItems() {
             { BLOCK_STAIRS_SPRUCE, 1 }, { BLOCK_STAIRS_BIRCH, 1 }, { BLOCK_STAIRS_JUNGLE, 1 },
             { BLOCK_STAIRS_BRICK, 1 }, { BLOCK_STAIRS_STONE_BRICK, 1 }, { BLOCK_STAIRS_NETHER_BRICK, 1 },
             { BLOCK_STAIRS_QUARTZ, 1 }, { BLOCK_STAIRS_SANDSTONE, 1 },
-            { BLOCK_CHEST, 1 }, { BLOCK_FURNACE, 1 }, { BLOCK_CRAFTING_TABLE, 1 },
+            { BLOCK_CHEST, 1 }, { BLOCK_FURNACE, 1 }, { BLOCK_CRAFTING_TABLE, 1 }, { BLOCK_ENCHANT_TABLE, 1 },
             { BLOCK_STONECUTTER, 1 }, { BLOCK_NETHER_BRICK, 1 }, { BLOCK_QUARTZ_BLOCK, 1 },
             { BLOCK_NETHER_REACTOR, 1 },
 
-            { ITEM_DIAMOND, 8 }, { ITEM_IRON_INGOT, 8 }, { ITEM_GOLD_INGOT, 8 },
+            { ITEM_DIAMOND, 8 }, { ITEM_EMERALD, 8 }, { ITEM_ENDER_PEARL, 8 }, { ITEM_BLAZE_ROD, 8 }, { ITEM_BLAZE_POWDER, 8 }, { ITEM_EYE_OF_ENDER, 8 }, { ITEM_IRON_INGOT, 8 }, { ITEM_GOLD_INGOT, 8 },
             { ITEM_PAPER, 8 }, { ITEM_BOOK, 8 }, { ITEM_PAINTING, 8 }, { ITEM_SIGN, 8 },
             { ITEM_SNOWBALL, 8 }, { ITEM_BONEMEAL, 8 },
             { ITEM_REDSTONE, 8 },
@@ -289,6 +313,7 @@ void Item::initItems() {
             { BLOCK_ORE_REDSTONE, 1 }, { BLOCK_ORE_REDSTONE_LIT, 2 }, { BLOCK_TOPSNOW, 2 },
             { BLOCK_ICE, 1 }, { BLOCK_SNOW_BLOCK, 1 }, { BLOCK_CACTUS, 2 }, { BLOCK_CLAY, 1 },
             { BLOCK_REEDS, 2 }, { BLOCK_FENCE, 2 }, { BLOCK_NETHERRACK, 1 }, { BLOCK_GLOWSTONE, 2 },
+            { BLOCK_SOUL_SAND, 1 }, { BLOCK_QUARTZ_ORE, 1 }, { BLOCK_END_STONE, 1 }, { BLOCK_END_PORTAL_FRAME, 2 },
             { BLOCK_COBBLE_WALL, 2 },
             { BLOCK_CAKE, 2 }, { BLOCK_TRAPDOOR, 2 }, { BLOCK_STONE_BRICKS, 1 },
             { BLOCK_GLASS_PANE, 2 }, { BLOCK_MELON, 2 }, { BLOCK_MELON_STEM, 2 },
@@ -300,6 +325,7 @@ void Item::initItems() {
             { ITEM_SHOVEL_IRON, 3 }, { ITEM_PICKAXE_IRON, 3 }, { ITEM_HATCHET_IRON, 3 },
             { ITEM_FLINT_AND_STEEL, 3 }, { ITEM_APPLE, 4 }, { ITEM_BOW, 3 }, { ITEM_ARROW, 4 },
             { ITEM_COAL, 4 }, { ITEM_DIAMOND, 4 }, { ITEM_IRON_INGOT, 4 }, { ITEM_GOLD_INGOT, 4 },
+            { ITEM_GOLD_NUGGET, 4 }, { ITEM_APPLE_GOLD, 4 },
             { ITEM_SWORD_IRON, 3 }, { ITEM_SWORD_WOOD, 3 }, { ITEM_SHOVEL_WOOD, 3 },
             { ITEM_PICKAXE_WOOD, 3 }, { ITEM_HATCHET_WOOD, 3 }, { ITEM_SWORD_STONE, 3 },
             { ITEM_SHOVEL_STONE, 3 }, { ITEM_PICKAXE_STONE, 3 }, { ITEM_HATCHET_STONE, 3 },
@@ -336,6 +362,17 @@ void Item::initItems() {
 
             { BLOCK_PUMPKIN, 2 }, { BLOCK_PUMPKIN_LIT, 2 }, { BLOCK_PUMPKIN_STEM, 2 },
             { BLOCK_CARROTS, 2 }, { BLOCK_POTATOES, 2 }, { BLOCK_BEETROOT, 2 },
+
+            { ITEM_EMERALD, 4 }, { ITEM_ENDER_PEARL, 4 }, { ITEM_EYE_OF_ENDER, 4 },
+            { ITEM_BLAZE_ROD, 4 }, { ITEM_BLAZE_POWDER, 4 }, { ITEM_FISH_RAW, 4 },
+            { ITEM_FISH_COOKED, 4 }, { ITEM_SPIDER_EYE, 4 }, { ITEM_MAGMA_CREAM, 4 },
+            { ITEM_SALMON_RAW, 4 }, { ITEM_SALMON_COOKED, 4 }, { ITEM_CLOWNFISH, 4 }, { ITEM_PUFFERFISH, 4 },
+            { ITEM_MUTTON_RAW, 4 }, { ITEM_MUTTON_COOKED, 4 },
+            { ITEM_GLASS_BOTTLE, 4 }, { ITEM_SADDLE, 3 }, { ITEM_FIRE_CHARGE, 3 },
+            { BLOCK_ENCHANT_TABLE, 2 },
+            { BLOCK_STONE_PLATE, 2 }, { BLOCK_WOOD_PLATE, 2 },
+            { ITEM_CAULDRON, 2 }, { ITEM_FLOWER_POT, 2 },
+            { ITEM_GOLD_NUGGET, 4 }, { ITEM_APPLE_GOLD, 4 },
         };
         for (unsigned int i = 0; i < sizeof(kTab) / sizeof(kTab[0]); i++)
             if (items[kTab[i].id]) items[kTab[i].id]->creativeTab = kTab[i].tab;

@@ -122,6 +122,9 @@ static void dropWool(Level* level, float x, float y, float z, int color) {
 
 void Sheep::dropDeathLoot() {
     if (!sheared) dropWool(level, x, y, z, woolColor);
+    // 1-2 mutton, cooked when the sheep burned (as in Java 1.8+)
+    const int n = 1 + sharedRandom.nextInt(2);
+    for (int i = 0; i < n; i++) spawnAtLocation(onFire > 0 ? ITEM_MUTTON_COOKED : ITEM_MUTTON_RAW, 1);
 }
 
 bool Sheep::playerInteract() {

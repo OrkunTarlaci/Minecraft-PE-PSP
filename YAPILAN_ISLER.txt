@@ -1,0 +1,267 @@
+MINECRAFT PSP (MCPSP) - YAPILAN İŞLER / DEVİR TESLİM NOTU
+==========================================================
+Tarih: 9 Aralık 2026
+
+Başlangıç noktası: Pencea-Flavius/Minecraft-PE-PSP v1.9.9 (MCPE 0.6.1 tabanlı
+PSP portu). Kaynak kod: C:\Users\MSI\Desktop\MCPSP-src
+Orijinal oyun dosyasının yedeği: MCPSP\EBOOT_original_v1.9.9.PBP
+
+Oyun klasörleri (üçünde de aynı son sürüm var):
+  - MCPSP          : asıl oyun klasörü
+  - psp mc test1   : PSP'ye atılacak / test klasörü
+  - MCPSP-test     : kullanıcının oynadığı klasör
+
+PSP'ye kurulum: klasörü olduğu gibi hafıza kartında PSP/GAME/ içine kopyala.
+EBOOT.PBP ile data/ klasörü hep yan yana olmalı.
+
+
+1. DÜNYA VE HARİTA
+------------------
+- Dünya sınırı kaldırıldı: dünya artık sonsuz. Chunk'lar oyuncu yürüdükçe
+  üretiliyor/yükleniyor, uzaklaşınca diske yazılıp bellekten çıkarılıyor.
+  Negatif koordinatlar da çalışıyor.
+- Yeni chunk'lar zlib ile sıkıştırılarak kaydediliyor (~86 KB yerine ~4-5 KB).
+  Eski kayıtlar ve eski 16x16 alan uyumlu kalıyor.
+- Biyomlar yaklaşık 2 kat büyütüldü; büyük çöller oluşuyor, kar/buz alanı azaldı.
+- Bataklık biyomu (gerçek Minecraft'taki gibi): alçak ve düz arazi, sığ su
+  birikintileri, koyu zeytin yeşili çimen/yaprak, bataklık meşeleri, bol mantar.
+- Mağaralar her zaman açık (düz dünya ve Skyblock hariç).
+- Ekstra bitkiler her zaman açık. Bu iki seçenek dünya oluşturma ekranından
+  kaldırıldı, değiştirilemiyor.
+- Gökyüzü (Sky) dünya tipindeki adalar her yerde devam ediyor.
+- Skyblock dünya tipi eklendi (Dünya Oluştur -> Gelişmiş -> Dünya Tipi):
+    * Boşlukta L şeklinde küçük çimen adası, meşe ağacı, altında anakaya.
+    * Başlangıç sandığı: sadece 1 kova lav + 1 buz.
+    * ~34 blok ötede kaktüslü kum adası; sandığında buz, şeker kamışı,
+      kırmızı/kahverengi mantar, balkabağı ve karpuz tohumu, 3 kemik,
+      10 obsidyen, huş ve ladin fidanı.
+    * Nether ve End normal şekilde oluşuyor.
+- Yeni dünyalar "My World 2", "My World 3" diye numaralanıyor.
+- Ara sıra çölde doğma (oyun başlangıcı).
+
+
+2. YAPILAR
+----------
+- Köyler: ova, savan, çalılık, orman, tayga ve çöl (kumtaşı) köyleri.
+  Orijinal (1.14 öncesi) Java köy binaları: fener direği, kulübe, küçük ev,
+  kasap, büyük ev, kütüphane, demirci (lav, fırınlar, ganimet sandığı),
+  kilise, tarlalar, kuyu, yollar. Kapı önlerinde merdiven.
+  Köyler normalden daha sık çıkıyor.
+- Köylerde ve çevresinde hayvan sürüleri (inek, koyun, domuz, tavuk).
+- Çöl piramidi: kuleler, renkli desenler, hazine odası, 4 sandık, taş baskı
+  plakalı TNT tuzağı. Eskisinden ~5 kat daha seyrek, ganimeti dengelendi.
+- Cadı kulübesi: sadece bataklıkta ve bataklıkların yaklaşık yarısında;
+  kazıklar üstünde, içinde cadı, kazan ve saksı.
+- Kale (Stronghold): orta boy yapı (~57x55). Portal odası (12 çerçeve, lav,
+  spawner'lı merdiven), çeşmeli kavşak, kütüphane (balkon, avize),
+  hapishane, spiral merdiven kulesi, koridorlar. Dünya merkezinden
+  ~450-700 blok uzakta, 3 tane.
+- Nether kalesi: nether tuğlası salon, ortada Blaze yuvası, 4 yöne köprüler.
+  Her 96 blokluk bölgede bir tane, portala hep yakın. Blaze'ler sadece kale
+  çevresinde çıkıyor (aynı anda en fazla 4).
+- Not: yapılar sadece yeni oluşan (daha önce gezilmemiş) bölgelerde çıkar.
+
+
+3. BOYUTLAR: NETHER VE END
+--------------------------
+- Nether: obsidyen çerçeve + çakmak ile portal, lav denizleri, ruh kumu,
+  ışıltı taşı, kuvars cevheri, kırmızı sis, karşı tarafa otomatik portal,
+  x8 koordinat dönüşümü. Mor animasyonlu portal dokusu.
+- End: ana ada, obsidyen sütunlar ve dönen End kristalleri, ortada bedrock
+  çanak ve sütun.
+- Ender Ejderhası: Java modeli (boyun, kuyruk, kanat, çene, mor gözler),
+  kristallerden iyileşme ışını, pembe can barı, sesler. Ara sıra ortaya
+  inip 20-30 sn dinleniyor. Canı fark ettirmeden daha hızlı bitiyor.
+  Kanatları oyuncuyu havaya fırlatmıyor. Son istekle ejderha oyuncuyu
+  kovalayıp saldırmıyor.
+- End sütunları yeniden tasarlandı: daha alçak, yuvarlak ve düzenli
+  (eski dünyalardaki yüksek sütunlar da otomatik yenileriyle değişiyor).
+  End performansı iyileştirildi.
+- Ejderha ölünce: ölüm ışınları, bol XP, çıkış portalı, tepesinde Ejderha
+  Yumurtası (dokununca ışınlanır, kum gibi düşer).
+- Ejderhadan sonra eve ilk dönüşte teşekkür (credits) ekranı (özgün metin;
+  X hızlandırır, O/START atlar). Dünya başına bir kez.
+- End'den dönerken düşüp ölme hatası düzeltildi.
+
+
+4. YARATIKLAR (MOBLAR)
+----------------------
+- Köylüler: çiftçi, kütüphaneci, rahip, demirci, kasap, işsiz (nitwit);
+  kullanıcının verdiği dokularla. Köyde doğuyor, evlerinin etrafında geziyor.
+- Demir golem: köylerde doğuyor, canavarlara saldırıyor; 4 demir blok +
+  balkabağı ile yapılabiliyor.
+- Zombi köylü (çok nadir), Blaze (Java modeli, 3'lü ateş topu),
+  Zombi Domuz Adam (klasik görünüm, biri vurulunca hepsi saldırır),
+  Enderman, Kurt (evcilleştirme, oturma, takip), Slime (bataklıkta gece),
+  Magma Küpü, Wither İskeleti, Cadı, Kar Golemi, Gümüşçün, Kedi/Oselo
+  (renk çeşitleri), At/Eşek/Katır (binme), Balıklar (morina, somon,
+  balon balığı, tropikal), Mürekkep balığı, Yunus.
+- Endermanlar: geceleri Overworld'de normal sıklıkta, Nether'de biraz daha
+  sık doğuyor. Nether'de yanmıyorlar. Neredeyse her Enderman (%90) Ender
+  Gözü, yarısı Ender İncisi düşürüyor.
+- Gece canavarları (zombi, iskelet vb.) doğmama sorunu düzeltildi.
+- Hayvan doğma oranı artırıldı (ormanda yaprak yüzünden doğmama hatası
+  düzeltildi), vahşi sürüler.
+- Spawn yumurtaları sınırsız: istediğin kadar yaratık koyabilirsin.
+  (Çok fazlası PSP'yi yavaşlatabilir.)
+- Mob sesleri eklendi.
+
+
+5. OYNANIŞ SİSTEMLERİ
+---------------------
+- Açlık barı (günümüz sistemi): yemek, doygunluk, açken can kaybı.
+- Koşma: ileriye hızlıca iki kez bas (%30 hızlı, görüş alanı genişler).
+  Açlık 6'nın altındaysa koşulmaz.
+- Kritik vuruş: düşerken vurunca ekstra hasar ve yıldız parçacıkları.
+- Fark ettirmeyen savaş yardımı: kıl payı ıskalar sayılıyor, görüş hafifçe
+  yakın hedefe kayıyor (canavarlar ve av hayvanları için).
+- XP ve büyü sistemi: büyü masası (kitap + 2 elmas + 4 obsidyen), kitaplıklar
+  ile güçlenen 3 seçenek, 11 büyü (Koruma, Tüy Düşüşü, Keskinlik, Geri
+  Savurma, Ateş, Verimlilik, Kırılmazlık, Güç, Darbe, Alev, Sonsuzluk).
+  Animasyonlu büyü kitabı.
+- Köylü ticareti: köylüye bakıp START'a bas. Ekranda "takas için START'a
+  bas" uyarısı çıkıyor. Büyülü tekliflerin büyüsü ekranda yazıyor.
+- Başarım sistemi: 26 başarım, bildirim kutusu, duraklatma menüsünde
+  Başarımlar ekranı, achievements.txt'ye kaydediliyor (sadece hayatta kalma).
+- Yatak: gündüz ya da gece yatağa tıklayınca doğma noktası orası oluyor
+  ("Doğma noktası ayarlandı"). Yatak kırılırsa dünya başlangıcında doğulur.
+- Gün sayacı: ekranın sağ üstünde "Gün N".
+- Yaratıcı modda da gece-gündüz döngüsü işliyor.
+- Duraklatma menüsünde "Kaydet ve çık" (eskiden kaydetmeden çıkıyordu,
+  ilerleme kaybına sebep oluyordu).
+- Ender İncisi (ışınlanma, ses), Ender Gözü (kaleye uçar, çerçeveye takılır).
+
+
+6. BLOKLAR VE EŞYALAR
+---------------------
+- Yeni bloklar: End portal çerçevesi, End taşı, canavar yuvası (süs),
+  büyü masası, kazan (su/lav, içine girilebilir), saksı (çiçek, fidan,
+  mantar, kaktüs vb.), taş ve ahşap baskı plakası, ejderha yumurtası.
+- Yeni eşyalar: Zümrüt, Eyer, çiğ/pişmiş balık, somon, palyaço balığı,
+  balon balığı, çiğ/pişmiş koyun eti, mantar çorbası, cam şişe, örümcek
+  gözü, magma kremi, balçık topu, Ender İncisi, Ender Gözü, Blaze çubuğu
+  ve tozu, birçok spawn yumurtası. Pasta yenebiliyor.
+- 3D blok ikonları (ruh kumu, kuvars, End taşı, çerçeve, yuva, büyü masası).
+- Yaratıcı mod eşyaları 4 sekmeye dağıtıldı.
+- Kaldırılanlar: Kamera (tarif ve envanterden), Parlayan Obsidyen,
+  Nether Reaktörü (envanterden).
+
+
+7. KONTROLLER VE ARAYÜZ
+-----------------------
+- L + R birlikte: envanter.
+- Ayarlar -> Kontroller -> "Çubuk/Yön Tuşu Değiştir": sol çubukla yürüme.
+- Ana menüde Üçgen: Dil kutusu. Daire (O): Skinler ekranı.
+- FOV ayarı.
+- FPS/koordinat yazısı kalplerin altına alındı, "POST LATE" gibi hata
+  ayıklama yazıları kaldırıldı.
+- Kendi skinini ekleme: 64x32 veya 64x64 PNG'yi data/skins/ içine at,
+  Skinler -> "My Skins" sekmesinde çıkar.
+
+
+8. DİLLER
+---------
+- Ana dil İngilizce. Ana menüde Üçgen ile dil seçilir, seçim language.txt'ye
+  kaydedilir.
+- Diller: English, Türkçe, Deutsch (Almanca), Русский (Rusça).
+- Çeviri dosyaları: data/lang/tr.txt, de.txt, ru.txt (her biri 864 satır,
+  "İngilizce=Çeviri" biçiminde, UTF-8). '#' sayı yerine geçer.
+- Yazı tipine (data/images/font/default8.png) ğ Ğ ş Ş ı İ ve 46 Kiril harfi
+  çizildi. Kiril harfleri kullanılmayan 182-228 numaralı yuvalarda.
+- Yeni dil eklemek için: data/lang/<kod>.txt dosyası + src/client/lang/lang.h
+  ve lang.cpp'deki listeye bir satır. Eksik çeviriler için
+  tools/extract_strings.py.
+- Hâlâ İngilizce kalanlar: ana menüdeki sarı şaka yazıları (splashes),
+  köylü ticaret satırları gibi parça parça oluşan birkaç metin.
+
+
+9. DERLEME (GELİŞTİRİCİ İÇİN)
+-----------------------------
+- WSL içinde PSP SDK ile derleniyor:
+    wsl bash /mnt/c/Users/MSI/Desktop/MCPSP-src/tools/wsl_build.sh
+  Çıktı: MCPSP-src\EBOOT.PBP
+- Test sürümü için EXTRA_CFLAGS=-DAUTOSTART_WORLD (dünyayı kendiliğinden açar;
+  newworld.txt, viewpoint.txt, createtest.txt gibi test dosyalarını okur).
+  Bu bayrak dağıtılan sürümde YOK.
+- Sürüm dağıtırken kopyalanacaklar: EBOOT.PBP, data/lang/*.txt,
+  data/images/font/default8.png (değiştiyse), yeni doku/ses dosyaları.
+- Ses paketi uyarısı: tools/add_sounds.py ilk haliyle çalıştırılırsa
+  sonradan eklenen sesler düşer; yeni sesleri mevcut paketin üstüne ekle.
+- Yardımcı araçlar: tools/import_mob_textures.py, tools/extract_strings.py,
+  tools/shot.ps1 (sadece PPSSPP penceresinin ekran görüntüsü).
+
+
+10. TEST DURUMU VE BİLİNEN EKSİKLER
+-----------------------------------
+- Testler PPSSPP'de yapıldı, gerçek PSP'de denenmedi.
+- Oyunda elle denenmemiş olanlar: yatakla yeniden doğma, Enderman
+  doğma/düşürme oranları, Nether'de Enderman'ın yanmaması, yeni End
+  sütunları ve ejderhanın saldırmaması, kazanın içine girme, yumurtanın
+  ışınlanması, L+R envanter (emülatörde tuş yok), dil kutusunun tuşla
+  açılıp seçilmesi (Almanca ve Rusça menüler ekran görüntüsüyle kontrol
+  edildi).
+- Yapılar, köylüler ve sandık ganimetleri sadece yeni oluşan bölgelerde çıkar.
+- Bataklıkta sarmaşık ve nilüfer yok (oyunda bu bloklar yok).
+- İzometrik harita sınırsız dünyada çalışmıyor ("Map render failed").
+- HD skinler (128x128 ve üstü) okunmuyor.
+
+11. SON EKLENENLER
+------------------
+- Altın Parçası (1 altın külçe = 9 parça, 9 parça = 1 külçe).
+- Altın Elma: elmanın etrafına 8 altın parçası. Can yeniler, 2 dakika
+  2 ekstra (altın) kalp verir. Tok karnına da yenir.
+- Büyülü Altın Elma: elmanın etrafına 8 altın blok, parlayarak görünür.
+  Güçlü can yenileme, 4 ekstra kalp, 5 dakika direnç ve ateş direnci.
+- Çiftleşme: kurt (evcil, ayakta, et ile), kedi (çiğ balık veya somon),
+  at + eşek = katır. Atlar normal elma ile çiftleşir.
+- Yavru atlar artık orantılı küçük (kafa da küçülüyor).
+- Balıklar suda boğulmuyor (sadece karada ölüyorlar), sularda daha sık
+  ve daha yakında doğuyorlar.
+- Köylüler zombilerden ve zombi köylülerden kaçıyor.
+- Magma küpleri Nether'de Enderman kadar sık doğuyor.
+- Köydeki büyük evin çatısından taşan tahta şerit kaldırıldı.
+
+12. SON EKLENENLER (2)
+----------------------
+- Sularda mürekkep balığından çok daha fazla balık var (morina, somon,
+  tropikal balık sürüleri). Balıklar suyun yüzeyine çıkmıyor.
+- Çöl tapınakları (piramitler) dörtte bir oranına indirildi, daha nadir.
+- Büyük çöller: çok geniş ölçekli "kurak bölgeler" eklendi (1000+ blok
+  genişliğinde çöller, kenarlarında savan). Eski dünyalarda gezilmemiş
+  yerlerde sınırda düz bir çim/kum çizgisi çıkabilir; en iyisi yeni dünya.
+
+
+13. KLASÖRLER, PSP'YE ATMA VE GITHUB
+------------------------------------
+Masaüstündeki klasörler:
+- MCPSP-src     : KAYNAK KOD (git deposu). Tüm geliştirme burada yapılır.
+- MCPSP         : ana oyun klasörü (son EBOOT + data).
+- psp mc test1  : test klasörü (dil: Türkçe).
+- MCPSP-test    : emülatörde (PPSSPP) oynanan/test edilen klasör.
+- psp test 2    : GERÇEK PSP'ye atılacak temiz kopya. Dünya kayıtları,
+                  ayarlar, başarımlar ve debug dosyaları YOK.
+
+PSP'ye atmak:
+  "psp test 2" klasörünü PSP hafıza kartında PSP/GAME/ içine kopyala
+  (ör. ms0:/PSP/GAME/MCPSP/EBOOT.PBP + data klasörü yanında olacak).
+  Dünyalar oyun ilk açılınca "saves" klasöründe oluşur.
+
+Derleme (WSL + pspdev):
+  wsl bash /mnt/c/Users/MSI/Desktop/MCPSP-src/tools/wsl_build.sh
+  -> MCPSP-src/EBOOT.PBP oluşur, sonra oyun klasörlerine kopyalanır.
+
+GitHub:
+- Proje, Pencea-Flavius/Minecraft-PE-PSP açık kaynak projesinin
+  üzerine yapıldı. Bizim değişiklikler kendi fork'umuzda:
+    https://github.com/OrkunTarlaci/Minecraft-PE-PSP  (dal: main)
+  Bilgisayardaki yerel dal adı main-orkun, GitHub'daki fork/main'e gider.
+  (git remote: origin = asıl proje, fork = bizim kopya)
+- Lisans GPL: değiştirilmiş EBOOT'u başkalarına veriyorsak kaynak kodunu
+  da yayınlamak zorundayız; fork bu yüzden açık tutuluyor. Mojang'a ait
+  dokular/sesler asıl projede de olduğu gibi data/ içinde duruyor.
+- Yeni geliştirme yapınca: GitHub Desktop'ta MCPSP-src deposunu aç,
+  değişiklikleri seç, açıklama yaz, "Commit to main-orkun", sonra
+  "Push" (veya komut satırından: git add -A; git commit -m "...";
+  git push fork main-orkun:main).
+- tools/ altındaki *_backup, test_*.png gibi yerel yedekler ve *.bak
+  dosyaları .gitignore ile depoya girmiyor.

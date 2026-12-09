@@ -1,3 +1,7 @@
+#include "world/entity/extra_mobs.h"
+#include "client/gui/screens/menu.h"
+#include "world/entity/mob_category.h"
+#include "world/item/enchant.h"
 #include "client/gamemode/gamemode.h"
 #include "world/level/level.h"
 #include "world/entity/local_player.h"
@@ -18,6 +22,7 @@
 #include "world/entity/animal/cow.h"
 #include "world/item/bucket_item.h"
 #include "world/entity/entity_types.h"
+#include "world/entity/npc/villager.h"
 #include "world/entity/animal/animal.h"
 #include "world/item/item.h"
 #include "world/item/tile_item.h"
@@ -107,6 +112,10 @@ void playerDropSelected(bool all) {
 #include <cstdio>
 #include <cstdlib>
 #include <pspctrl.h>
+#include "world/entity/npc/iron_golem.h"
+#include "world/level/levelgen/stronghold.h"
+#include "world/level/levelgen/mcpegen.h"
+#include "world/level/dimension.h"
 
 extern World g_world;
 extern Level g_level;
@@ -151,6 +160,83 @@ static Entity* pickEntityOnViewRay(float range, float maxT, bool mobsOnly) {
     return best;
 }
 
+// --- quiet aim help -----------------------------------------------------------
+// With no second stick, fights are hard to aim. Two small, unseen helps:
+// a swing that just misses a monster still lands if it was close to the
+// crosshair, and the view drifts a little toward a monster that is already
+// almost centred. Only monsters count, never animals or villagers.
+static bool assistAnimal(Entity* e) {
+    const int t = e->getEntityTypeId();
+    return t == EntityTypes::IdCow || t == EntityTypes::IdPig || t == EntityTypes::IdSheep ||
+           t == EntityTypes::IdChicken;
+}
+static bool assistCandidate(Entity* e) {
+    if (!e || !e->isMob() || !e->isAlive()) return false;
+    // Farm animals count too, so hunting them is not a chase around the
+    // crosshair; villagers, golems, pets and horses never do.
+    return MobCategory::baseTypeOf(e->getEntityTypeId()) == EntityTypes::BaseEnemy || assistAnimal(e);
+}
+
+// The monster nearest the centre of view within maxCosAngle and range, in
+// front of any block (blockT).
+static Entity* assistPick(float range, float blockT, float minCos, float* outCos) {
+    LocalPlayer* p = g_level.player;
+    if (!p) return 0;
+    const float DEG2RAD = 3.14159265f / 180.0f;
+    float cy = cosf(p->yRot * DEG2RAD), sy = sinf(p->yRot * DEG2RAD);
+    float cp = cosf(p->xRot * DEG2RAD), sp = sinf(p->xRot * DEG2RAD);
+    float dx = -cp * sy, dy = sp, dz = cp * cy;
+    static EntityList near;
+    g_level.getEntities(0, AABB(p->x - range, p->y - range, p->z - range,
+                                p->x + range, p->y + range, p->z + range), near);
+    Entity* best = 0;
+    float bestCos = minCos;
+    for (size_t i = 0; i < near.size(); i++) {
+        Entity* e = near[i];
+        if (!assistCandidate(e)) continue;
+        const float tx = e->x - p->x, ty = (e->bb.y0 + e->bb.y1) * 0.5f - p->y, tz = e->z - p->z;
+        const float d = sqrtf(tx * tx + ty * ty + tz * tz);
+        if (d < 0.01f || d > range || d > blockT + 0.5f) continue;
+        const float c = (tx * dx + ty * dy + tz * dz) / d;
+        if (c > bestCos) { bestCos = c; best = e; }
+    }
+    if (outCos) *outCos = bestCos;
+    return best;
+}
+
+void aimAssistTick() {
+    LocalPlayer* p = g_level.player;
+    if (!p || !p->isAlive() || p->isSleeping()) return;
+    extern bool g_invOpen, g_paused;
+    extern bool g_tradeOpen;
+    if (g_invOpen || g_paused || g_craftOpen || g_chestOpen || g_furnaceOpen || g_enchOpen || g_tradeOpen || g_armorOpen) return;
+    const float range = 6.0f;
+    BlockHit bh = worldPick(&g_world, p->x, p->y, p->z, p->yRot, p->xRot, range);
+    float blockT = range;
+    if (bh.hit) {
+        float hx = bh.x + bh.clickX - p->x, hy = bh.y + bh.clickY - p->y, hz = bh.z + bh.clickZ - p->z;
+        blockT = sqrtf(hx * hx + hy * hy + hz * hz);
+    }
+    Entity* e = assistPick(range, blockT, 0.94f, 0);   // within about 20 degrees
+    if (!e) return;
+    // animals: only pull the view while actually fighting (a hit in the last 3 s)
+    if (assistAnimal(e) && p->tickCount - p->lastAttackedTick > 60) return;
+    const float RAD2DEG = 180.0f / 3.14159265f;
+    const float tx = e->x - p->x, ty = (e->bb.y0 + e->bb.y1) * 0.5f - p->y, tz = e->z - p->z;
+    const float h = sqrtf(tx * tx + tz * tz);
+    const float wantYaw = atan2f(-tx, tz) * RAD2DEG;
+    const float wantPitch = atan2f(ty, h) * RAD2DEG;
+    float dYaw = wantYaw - p->yRot;
+    while (dYaw > 180.0f) dYaw -= 360.0f;
+    while (dYaw < -180.0f) dYaw += 360.0f;
+    float dPitch = wantPitch - p->xRot;
+    float sYaw = dYaw * 0.05f, sPitch = dPitch * 0.03f;
+    if (sYaw > 1.0f) sYaw = 1.0f; if (sYaw < -1.0f) sYaw = -1.0f;
+    if (sPitch > 0.5f) sPitch = 0.5f; if (sPitch < -0.5f) sPitch = -0.5f;
+    p->yRot += sYaw;
+    p->xRot += sPitch;
+}
+
 static bool breakHangingEntityUnderCrosshair() {
     const float range = 5.0f;
 
@@ -163,6 +249,8 @@ static bool breakHangingEntityUnderCrosshair() {
     }
 
     Entity* best = pickEntityOnViewRay(range, blockT, false);
+    // a near miss on a monster still counts (about 14 degrees, 4 blocks)
+    if (!best) best = assistPick(4.0f, blockT, 0.97f, 0);
     if (best) {
 
         g_level.player->attack(best);
@@ -227,6 +315,7 @@ static void breakTargetedBlock(const BlockHit& hit) {
         if (!worldSetBlockAndData(&g_world, hit.x, hit.y, hit.z, BLOCK_AIR, 0))
             BREAK_REFUSE("storage");
         playTileBreakSound(brokenId, hit.x, hit.y, hit.z);
+        g_level.player->causeFoodExhaustion(0.005f);
 
         if (!g_gameMode->isCreative() && sel && !sel->isNull() && sel->getItem())
             sel->getItem()->mineBlock(sel, &g_world, brokenId, hit.x, hit.y, hit.z,
@@ -237,6 +326,19 @@ static void breakTargetedBlock(const BlockHit& hit) {
                               &g_world, hit.x, hit.y, hit.z, brokenData, sel);
         if (couldDestroy && normalDrops)
             worldSpawnResources(&g_world, hit.x, hit.y, hit.z, brokenId, brokenData);
+            if (brokenId == BLOCK_STONE) ExtraMobs::stoneBroken(hit.x, hit.y, hit.z);
+        if (couldDestroy && !g_gameMode->isCreative()) {
+            int xp = 0;
+            switch (brokenId) {
+                case BLOCK_ORE_COAL:    xp = rand() % 3; break;
+                case BLOCK_ORE_DIAMOND: xp = 3 + rand() % 5; break;
+                case BLOCK_ORE_LAPIS:   case BLOCK_QUARTZ_ORE: xp = 2 + rand() % 4; break;
+                case BLOCK_ORE_REDSTONE: case BLOCK_ORE_REDSTONE_LIT: xp = 1 + rand() % 5; break;
+                case BLOCK_MOB_SPAWNER: xp = 15 + rand() % 29; break;
+                default: break;
+            }
+            g_level.player->giveXp(xp);
+        }
 
         if (couldDestroy && brokenId == BLOCK_TOPSNOW && !g_gameMode->isCreative())
             Tile::popResource(hit.x, hit.y, hit.z, ItemInstance(ITEM_SNOWBALL, 1, 0));
@@ -280,6 +382,8 @@ static bool continueMining(const BlockHit& hit) {
     Item* it = (sel && sel->id > 0 && sel->id < 4096) ? Item::items[sel->id] : nullptr;
     bool canDestroy = !tileNeedsTool(id, data) || (it && it->canDestroySpecial(id));
     float speed = canDestroy ? (it ? it->getDestroySpeed(id) : 1.0f) : 1.0f;
+    if (canDestroy && speed > 1.0f && sel)
+        if (int ef = enchLevel(*sel, ENCH_EFFICIENCY)) speed += (float)(ef * ef + 1);
 
     float perTick = (speed / dt) / (canDestroy ? 30.0f : 100.0f);
 
@@ -361,9 +465,74 @@ static unsigned int autoRepeatClicks(unsigned int pressed, unsigned int held) {
     return out;
 }
 
+// Eye of Ender: into an empty portal frame under the crosshair, otherwise
+// thrown so it floats off towards the nearest portal room.
+static bool lookingAtEmptyFrame(LocalPlayer* pl, BlockHit* out) {
+    BlockHit bh = worldPick(&g_world, pl->x, pl->y, pl->z, pl->yRot, pl->xRot, 5.0f);
+    if (!bh.hit || worldBlock(&g_world, bh.x, bh.y, bh.z) != BLOCK_END_PORTAL_FRAME) return false;
+    if (worldData(&g_world, bh.x, bh.y, bh.z) & 4) return false;
+    if (out) *out = bh;
+    return true;
+}
+
+static bool useEyeOfEnder(LocalPlayer* pl) {
+    BlockHit bh;
+    if (lookingAtEmptyFrame(pl, &bh)) {
+        worldSetBlockAndData(&g_world, bh.x, bh.y, bh.z, BLOCK_END_PORTAL_FRAME,
+                             worldData(&g_world, bh.x, bh.y, bh.z) | 4);
+        worldRebuildAroundNow(&g_world, bh.x, bh.y, bh.z);
+        g_level.playSound(pl, "random.pop", 0.6f, 0.6f);
+        if (endPortalTryActivate(&g_world, bh.x, bh.y, bh.z)) {
+            g_level.playSound(pl, "random.explode", 0.8f, 0.6f);
+            hudChatMessage("The End Portal has opened!");
+        }
+        return true;
+    }
+    if (g_dimension != DIM_OVERWORLD) return false;
+    int sx, sz;
+    strongholdNearest(worldGenSeed(), pl->x, pl->z, &sx, &sz);
+    float dx = sx + 0.5f - pl->x, dz = sz + 0.5f - pl->z;
+    const float d = sqrtf(dx * dx + dz * dz);
+    Throwable* t = new Throwable(&g_level, pl->x, pl->y, pl->z, pl->yRot, pl->xRot,
+                                 EntityTypes::IdEyeSignal);
+    if (!t) return false;
+    if (d > 0.01f) { dx /= d; dz /= d; }
+    const bool close = d < 12.0f;               // right above it: the eye dives down
+    const float sp = close ? d / 50.0f : 0.25f;
+    t->xd = dx * sp; t->zd = dz * sp; t->yd = close ? -0.35f : 0.35f;
+    g_level.addEntity(t);
+    g_level.playSound(pl, "mob.endereye.launch", 1.0f, 1.0f);
+    g_level.playSound(pl, "mob.endermen.portal", 0.6f, 1.2f);
+    return true;
+}
+
+Villager* gameModeVillagerAhead() {
+    if (!g_level.player) return 0;
+    Entity* v = pickEntityOnViewRay(3.0f, 3.0f, true);
+    return (v && v->getEntityTypeId() == EntityTypes::IdVillager && !v->removed) ? (Villager*)v : 0;
+}
+
 void GameMode::handleInput(unsigned int pressed, unsigned int held) {
 
     if (!g_level.player) return;
+
+    // looking at a villager: say how to trade (again after half a minute)
+    if (g_worldBuilt && !g_level.player->riding) {
+        static int s_tradeTip = -100000;
+        const int now = g_level.player->tickCount;
+        if (now - s_tradeTip > 600 && gameModeVillagerAhead()) {
+            hudChatMessage("Press START to trade with the villager");
+            s_tradeTip = now;
+        } else if (now < s_tradeTip) s_tradeTip = -100000;   // new world
+    }
+
+    // START while looking at a villager opens its trades (instead of jumping)
+    if (g_worldBuilt && (pressed & PSP_CTRL_START) && !g_level.player->riding) {
+        if (Villager* v = gameModeVillagerAhead()) {
+            v->playerInteract();
+            return;
+        }
+    }
 
     if (g_worldBuilt) pressed |= autoRepeatClicks(pressed, held);
 
@@ -375,7 +544,26 @@ void GameMode::handleInput(unsigned int pressed, unsigned int held) {
 
     if (g_worldBuilt) {
         ItemInstance* sel = g_level.player->inventory->getSelected();
-        if (sel && (sel->id == ITEM_SNOWBALL || sel->id == ITEM_EGG)) {
+        if (sel && (sel->id == ITEM_ENDER_PEARL || sel->id == ITEM_EYE_OF_ENDER)) {
+            if ((pressed & PSP_CTRL_LTRIGGER) && !g_useItemDelay) {
+                g_useItemDelay = USE_ITEM_DELAY_TICKS;
+                LocalPlayer* pl = g_level.player;
+                bool used = false;
+                if (sel->id == ITEM_EYE_OF_ENDER) used = useEyeOfEnder(pl);
+                else {
+                    g_level.addEntity(new Throwable(&g_level, pl->x, pl->y, pl->z,
+                                                    pl->yRot, pl->xRot, EntityTypes::IdEnderPearl));
+                    g_level.playSound(pl, "random.bow", 0.5f, 0.4f);
+                    used = true;
+                }
+                if (used) {
+                    playerSwing();
+                    if (!isCreative()) pl->inventory->consumeSelected();
+                }
+            }
+            pressed &= ~PSP_CTRL_LTRIGGER;
+        }
+        else if (sel && (sel->id == ITEM_SNOWBALL || sel->id == ITEM_EGG)) {
             if ((pressed & PSP_CTRL_LTRIGGER) && !g_useItemDelay) {
                 g_useItemDelay = USE_ITEM_DELAY_TICKS;
                 int type = (sel->id == ITEM_EGG) ? EntityTypes::IdThrownEgg
@@ -543,7 +731,7 @@ static bool isUsableBlockId(unsigned char id) {
     switch (id) {
         case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER:
         case BLOCK_FURNACE:        case BLOCK_FURNACE_LIT:
-        case BLOCK_CHEST:
+        case BLOCK_CHEST:          case BLOCK_ENCHANT_TABLE:
             return true;
         default:
             return false;
@@ -592,6 +780,11 @@ CrosshairTarget gameModeCrosshairTarget() {
         t.useLabel = "Throw";
         return t;
     }
+    if (sel && sel->id == ITEM_EYE_OF_ENDER) {
+        t.useLabel = lookingAtEmptyFrame(g_level.player, 0) ? "Place" : "Throw";
+        return t;
+    }
+    if (sel && sel->id == ITEM_ENDER_PEARL) { t.useLabel = "Throw"; return t; }
 
     if (sel && sel->id == ITEM_CAMERA) {
 
@@ -603,6 +796,11 @@ CrosshairTarget gameModeCrosshairTarget() {
     if (sel && sel->id == ITEM_PAPER) {
         t.useLabel = nearbyTripodCamera() ? "Take Picture" : 0;
         return t;
+    }
+
+    {
+        Entity* v = pickEntityOnViewRay(3.0f, 3.0f, true);
+        if (v && v->getEntityTypeId() == EntityTypes::IdVillager) { t.useLabel = "Trade"; return t; }
     }
 
     if (sel) {

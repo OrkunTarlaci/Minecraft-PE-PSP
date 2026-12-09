@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <pspctrl.h>
+#include "world/entity/extra_mobs.h"
+#include "world/entity/entity_types.h"
 
 extern World g_world;
 
@@ -24,6 +26,7 @@ float g_sensitivity = 1.0f;
 
 float g_analogDeadzone = 0.20f;
 int   g_southpaw = 0;
+int   g_swapDpad = 0;
 int   g_invertY = 0;
 
 LocalPlayer::LocalPlayer(Level* level) : Player(level) {
@@ -31,6 +34,10 @@ LocalPlayer::LocalPlayer(Level* level) : Player(level) {
     heightOffset = PLAYER_EYE;
     entityRendererId = ER_DEFAULT_RENDERER;
 }
+
+#ifdef AUTOSTART_WORLD
+int g_testForward = 0;   // test hook: ticks of forced forward input
+#endif
 
 void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
                          unsigned char rx, unsigned char ry) {
@@ -79,10 +86,7 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
 
         if (isAlive() && y < -64.0f) outOfWorld();
 
-        if (level->getDifficulty() == Difficulty::PEACEFUL && isAlive() && health < getMaxHealth()) {
-            static int s_regenTick = 0;
-            if (++s_regenTick >= 12 * 20) { s_regenTick = 0; heal(1); }
-        }
+        if (isAlive()) foodTick();
     }
 
     const float dz = g_analogDeadzone;
@@ -144,6 +148,10 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     float yf =  moveV;
 
     bool jumping = (btn & PSP_CTRL_START) != 0 || autoJumpTime > 0;
+    if ((btn & PSP_CTRL_START) && !onMount) {   // START on a villager trades instead
+
+        if (gameModeVillagerAhead()) jumping = autoJumpTime > 0;
+    }
 
     const bool inWater = isInWater();
     if (inWater && yf > 0.0f) jumping = true;
@@ -164,14 +172,31 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     static bool s_jumpEatenByDismount = false;
     if (!(btn & PSP_CTRL_START)) s_jumpEatenByDismount = false;
 
-    if (jumping && onMount) {
+    const int mountType = onMount ? riding->getEntityTypeId() : 0;
+    if (jumping && onMount && (mountType == EntityTypes::IdHorse || mountType == EntityTypes::IdDonkey ||
+                               mountType == EntityTypes::IdMule)) {
+        ((Horse*)riding)->requestJump();
+        s_jumpEatenByDismount = true;
+    } else if (jumping && onMount) {
         ride(0);
         s_jumpEatenByDismount = true;
     } else if (jumping) {
         if (inLiquid)                            yd += 0.04f;
-        else if (onGround && !s_jumpEatenByDismount) yd = 0.42f;
+        else if (onGround && !s_jumpEatenByDismount) {
+            yd = 0.42f;
+            if (sprinting) {
+                // sprint-jump: a push along the view, 0.2 as in Java
+                const float r = yRot * 3.14159265f / 180.0f;
+                xd -= sinf(r) * 0.2f;
+                zd += cosf(r) * 0.2f;
+                causeFoodExhaustion(0.2f);
+            } else causeFoodExhaustion(0.05f);
+        }
     }
 
+#ifdef AUTOSTART_WORLD
+    if (g_testForward > 0) { g_testForward--; yf = 1.0f; yRot += 7.0f; }   // ride in a circle
+#endif
     xs *= 0.98f; yf *= 0.98f;
 
     bool downNow = (btn & PSP_CTRL_DOWN) != 0;
@@ -184,6 +209,30 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
     if (sneaking) { xs *= 0.3f; yf *= 0.3f; }
 
     if (isUsingItem()) { xs *= 0.35f; yf *= 0.35f; }
+
+    {
+        // Sprint: double-tap forward (Pocket Edition). Stops when forward is
+        // let go, when sneaking or using an item, on hitting a wall, or with
+        // 3 drumsticks of food or less (not in creative).
+        static int  s_sinceFwdUp = 100;
+        static bool s_prevFwd = false;
+        const bool fwd = yf > 0.75f;
+        const bool creative = inventory->isCreative();
+        const bool canSprint = !sneaking && !isUsingItem() && !onMount &&
+                               (creative || foodLevel > 6) && health > 0;
+        if (fwd && !s_prevFwd && s_sinceFwdUp <= 7 && canSprint) sprinting = true;
+        if (!fwd && s_prevFwd) s_sinceFwdUp = 0;
+        else if (s_sinceFwdUp < 100) s_sinceFwdUp++;
+        s_prevFwd = fwd;
+        if (!fwd || !canSprint || (horizontalCollision && onGround)) sprinting = false;
+    }
+    {
+        // Java: the view widens a little while sprinting
+        extern float g_sprintFov, g_sprintFovO;
+        g_sprintFovO = g_sprintFov;
+        const float want = (sprinting && !flying) ? 1.15f : 1.0f;
+        g_sprintFov += (want - g_sprintFov) * 0.5f;
+    }
 
     walkDistO = walkDist;
 
@@ -202,11 +251,15 @@ void LocalPlayer::aiStep(unsigned int btn, unsigned char lx, unsigned char ly,
         onGround = true;
         fallDistance = 0.0f;
     } else {
+        const float air0 = flyingSpeed;
+        if (sprinting && !flying) flyingSpeed = 0.026f;   // Java: air control 0.02 -> 0.026
         travel(xs, yf);
+        flyingSpeed = air0;
     }
 
     float wdx = x - wx0, wdz = z - wz0;
     float distSq = wdx * wdx + wdz * wdz;
+    if (sprinting && onGround) causeFoodExhaustion(0.1f * sqrtf(distSq));   // Java: 0.1 per metre
 
     {
         static std::vector<Entity*> nearby;
@@ -353,7 +406,7 @@ void LocalPlayer::move(float xa, float ya, float za) {
     if (!autoJumpable(step, stepData)) return;
 
     const float halfW = bbWidth * 0.5f;
-    BlockAABB cb[3];
+    BlockAABB cb[5];
     const int nBox = Tile::tiles[step]->getAABB(&g_world, ax, stepY, az, cb);
     bool inTheWay = false;
     for (int i = 0; i < nBox && !inTheWay; i++)
@@ -384,6 +437,7 @@ void LocalPlayer::die(Entity* source) {
     stopSleepInBed(true, false);
 
     stopUsingItem();
+    if (!inventory->isCreative()) { xpLevel = 0; xpProgress = 0.0f; }
 
     auto dropOnDeath = [this](const ItemInstance& it) { drop(new ItemInstance(it), true); };
     if (!inventory->isCreative()) {

@@ -77,6 +77,9 @@ ItemInstance FurnaceTileEntity::furnaceResult(short ingredientId) {
         case BLOCK_SAND:          return ItemInstance(BLOCK_GLASS, 1, 0);
         case ITEM_PORKCHOP_RAW:   return ItemInstance(ITEM_PORKCHOP_COOKED, 1, 0);
         case ITEM_BEEF_RAW:       return ItemInstance(ITEM_BEEF_COOKED, 1, 0);
+        case ITEM_FISH_RAW:       return ItemInstance(ITEM_FISH_COOKED, 1, 0);
+        case ITEM_SALMON_RAW:     return ItemInstance(ITEM_SALMON_COOKED, 1, 0);
+        case ITEM_MUTTON_RAW:     return ItemInstance(ITEM_MUTTON_COOKED, 1, 0);
         case ITEM_CHICKEN_RAW:    return ItemInstance(ITEM_CHICKEN_COOKED, 1, 0);
 
         case ITEM_POTATO:         return ItemInstance(ITEM_POTATO_BAKED, 1, 0);

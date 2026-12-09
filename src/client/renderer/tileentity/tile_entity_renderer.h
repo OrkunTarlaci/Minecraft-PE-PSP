@@ -5,6 +5,7 @@
 class Level;
 
 void renderAllTileEntities(Level* level, float a);
+void renderEnchantBooks(Level* level, float a);
 
 unsigned int tileEntityLightColor(Level* level, int x, int y, int z);
 

@@ -1,3 +1,4 @@
+#include "client/achievement/achievements.h"
 #include "client/skin/skin_pack.h"
 #include "client/renderer/render.h"
 #include "platform/dcache.h"
@@ -61,6 +62,7 @@ static const float DEG2RAD = 3.14159265f / 180.0f;
 #include "client/gui/gen_screen.h"
 #include "client/gui/hud.h"
 #include "client/gui/inventory_ui.h"
+#include "world/level/dimension.h"
 
 Texture g_terrain;
 bool    g_haveTerrain = false;
@@ -81,6 +83,8 @@ Texture g_particlesTex;
 bool    g_haveParticles = false;
 
 extern int g_cloudTicks;
+float g_sprintFov = 1.0f, g_sprintFovO = 1.0f;   // set by LocalPlayer::aiStep
+float g_fov = 70.0f;   // Options > Graphics > FOV (Java: 70 Normal .. 110 Quake Pro)
 
 int g_animateTextures = 1;
 int g_hideGui = 0;
@@ -192,6 +196,13 @@ float g_camYawNow = 0.0f;
 static float g_camPitchNow = 0.0f;
 
 static void updateDayColors(float alpha) {
+    if (g_dimension != DIM_OVERWORLD) {
+        // Nether: dark red haze. End: dark violet. No sun, moon, stars or clouds.
+        const unsigned int c = (g_dimension == DIM_NETHER) ? 0xFF080A3Au : 0xFF201018u;
+        g_skyColorNow = g_skyDomeColorNow = g_voidColorNow = c;
+        g_cloudColorNow = 0x00FFFFFFu;
+        return;
+    }
     float td = worldTimeOfDay(g_world.dayTime, alpha);
     float c = cosf(td * 2.0f * 3.14159265f);
 
@@ -1383,8 +1394,14 @@ void gameRender(MenuState& s) {
 
             if (g_quitAfterSave) {
                 g_quitAfterSave = false;
+                g_dimSwitch.pending = false;
                 quitToMenuNoSave(s);
                 s.screen = SCREEN_TITLE;
+            } else if (g_dimSwitch.pending) {
+                // Trip to another dimension: drop this world and load the same
+                // save again in the target dimension (LevelStorage::load).
+                dimensionReleaseForReload();
+                g_genStage = GS_IDLE;
             }
         }
         return;
@@ -1444,6 +1461,7 @@ void gameRender(MenuState& s) {
             LevelStorage::setActiveWorld(tArgs.dir, tArgs.seed, tArgs.gamemode, tArgs.name,
                                          tArgs.worldType, tArgs.genMask);
             worldListTouch(tArgs.dir);
+            { extern int g_endFlags; g_endFlags = 0; }   // level.dat sets it for a saved world
 
             playerSpawnEnsure();
             g_loadedFromDisk = false;
@@ -1532,6 +1550,7 @@ void gameRender(MenuState& s) {
                 g_worldBuilt = true; g_genStage = GS_IDLE;
                 extern int g_autosaveTick; g_autosaveTick = 0;
                 particlesReset();
+                dimensionArrive();
                 bool freshWorld = !(g_loadedFromDisk && LevelStorage::loadedValidPlayerPos());
                 if (!freshWorld) {
 
@@ -1572,7 +1591,8 @@ void gameRender(MenuState& s) {
         }
     }
 
-    if (g_craftOpen || g_armorOpen || g_furnaceOpen || g_chestOpen) {
+    extern bool g_tradeOpen;
+    if (g_craftOpen || g_armorOpen || g_furnaceOpen || g_chestOpen || g_enchOpen || g_tradeOpen) {
 
         if (g_worldBuilt && g_level.player)
             worldRebuildStep(&g_world, g_level.player->x, g_level.player->y,
@@ -1726,7 +1746,12 @@ void gameRender(MenuState& s) {
             eyeBlk = worldBlock(&g_world, camBx, camBy + 1, camBz);
     }
 
-    float fov = isWaterId(eyeBlk) ? 60.0f : 70.0f;
+    float fov = isWaterId(eyeBlk) ? g_fov * (60.0f / 70.0f) : g_fov;
+    {
+        extern float g_timerAlpha;
+        fov *= g_sprintFovO + (g_sprintFov - g_sprintFovO) * g_timerAlpha;
+        if (fov > 150.0f) fov = 150.0f;
+    }
 
     s_eyeBlk = eyeBlk;
 
@@ -1840,12 +1865,14 @@ void gameRender(MenuState& s) {
         const bool eyeSubmerged = liquidEyeFog((int)floorf(px0), (int)floorf(py0),
                                                (int)floorf(pz0), &mN, &mF, &mC);
         skyBackdrop(eyeSubmerged ? mC : g_skyColorNow);
-        if (!eyeSubmerged) renderSky(px0, py0, pz0);
+        if (g_dimension == DIM_OVERWORLD) {
+            if (!eyeSubmerged) renderSky(px0, py0, pz0);
 
-        renderSunOrMoon(a, true,  px0, py0, pz0);
-        renderSunOrMoon(a, false, px0, py0, pz0);
-        renderStars(a, px0, py0, pz0);
-        if (!eyeSubmerged) renderSkyVoid(px0, py0, pz0);
+            renderSunOrMoon(a, true,  px0, py0, pz0);
+            renderSunOrMoon(a, false, px0, py0, pz0);
+            renderStars(a, px0, py0, pz0);
+            if (!eyeSubmerged) renderSkyVoid(px0, py0, pz0);
+        }
         sceGumMatrixMode(GU_PROJECTION);
         sceGumPopMatrix();
 
@@ -1896,7 +1923,13 @@ void gameRender(MenuState& s) {
 
         float fogDist = vdEff;
 
-        if (activeLevelSource().hasBedrockFog() && !g_level.player->inventory->isCreative()) {
+        if (g_dimension == DIM_NETHER) {
+            // thick hot haze
+            if (fogDist > 72.0f) fogDist = 72.0f;
+            SET_WORLD_FOG(fogDist * 0.15f, fogDist, g_skyColorNow);
+            g_fogCullDist = fogDist + 24.0f;
+        }
+        else if (activeLevelSource().hasBedrockFog() && !g_level.player->inventory->isCreative()) {
             int sky = lightSkyGet(&g_world, (int)floorf(ix), (int)floorf(iy), (int)floorf(iz));
             float yy = (float)sky / 16.0f + (iy + 4.0f) / 32.0f;
             if (yy < 1.0f) {
@@ -1907,9 +1940,10 @@ void gameRender(MenuState& s) {
             }
         }
 
-        SET_WORLD_FOG(fogDist * 0.7f, fogDist, g_skyColorNow);
-
-        if (fogDist < vdEff) g_fogCullDist = fogDist + 24.0f;
+        if (g_dimension != DIM_NETHER) {
+            SET_WORLD_FOG(fogDist * 0.7f, fogDist, g_skyColorNow);
+            if (fogDist < vdEff) g_fogCullDist = fogDist + 24.0f;
+        }
     }
 
     extern bool g_eyeInLava;
@@ -1938,7 +1972,7 @@ void gameRender(MenuState& s) {
     guGlobalsCheck(GU_PHASE_ENTITY);
     profEnd(PROF_ENTITY);
 
-    if (g_worldBuilt && g_cloudMode) {
+    if (g_worldBuilt && g_cloudMode && g_dimension == DIM_OVERWORLD) {
         loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, 0.0f, 0.0f, 0.0f);
         renderCloudPass(a, px0, py0, pz0);
         loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, g_relBaseX, g_relBaseY, g_relBaseZ);
@@ -2000,5 +2034,6 @@ void gameRender(MenuState& s) {
     if (g_worldBuilt && !g_photoPending && !g_hideGui) {
         if (g_invOpen) inventoryDraw(s);
         hotbarDraw(s);
+        achDrawToast(s.font, s.haveFont);
     }
 }

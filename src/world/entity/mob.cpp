@@ -102,7 +102,7 @@ bool Mob::isFreeM(float dx, float dy, float dz) {
     for (int Y = ifloor(y0); Y < ifloor(y1 + 1.0f); Y++) {
         unsigned char blk = worldBlock(&g_world, X, Y, Z);
         if (isLiquidId(blk)) return false;
-        BlockAABB boxes[3];
+        BlockAABB boxes[5];
         int num = getBlockAABBs(&g_world, X, Y, Z, boxes);
         for (int i = 0; i < num; i++) {
             if (x0 < boxes[i].x1 && x1 > boxes[i].x0 &&

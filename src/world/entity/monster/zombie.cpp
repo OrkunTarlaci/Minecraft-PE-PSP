@@ -10,6 +10,8 @@
 #include "world/entity/ai/goals/random_look_around_goal.h"
 #include "world/entity/ai/goals/hurt_by_target_goal.h"
 #include "world/entity/ai/goals/nearest_attackable_target_goal.h"
+#include "world/level/level.h"
+#include <vector>
 
 void Zombie::addZombieGoals(float speed) {
     goalSelector.addGoal(0, new FloatGoal(this));
@@ -56,4 +58,22 @@ void Zombie::dropDeathLoot() {
 
     if (sharedRandom.nextInt(40) == 0) spawnAtLocation(ITEM_CARROT, 1);
     if (sharedRandom.nextInt(40) == 0) spawnAtLocation(ITEM_POTATO, 1);
+}
+
+// Zombies go for the player first, otherwise for a villager close by.
+Entity* Zombie::findAttackTarget() {
+    Entity* p = Monster::findAttackTarget();
+    if (p) return p;
+    static std::vector<Entity*> nearby;
+    nearby.clear();
+    level->getEntities(this, bb.grow(16.0f, 4.0f, 16.0f), nearby);
+    Entity* best = 0;
+    float bestD = 0.0f;
+    for (size_t i = 0; i < nearby.size(); i++) {
+        Entity* e = nearby[i];
+        if (!e->isEntityType(EntityTypes::IdVillager) || !e->isAlive()) continue;
+        const float d = distanceToSqr(e);
+        if (!best || d < bestD) { best = e; bestD = d; }
+    }
+    return best;
 }

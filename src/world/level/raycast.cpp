@@ -85,7 +85,7 @@ static bool pickCell(const World* w, int cx, int cy, int cz,
     if (isLiquidId(blk) && !clipLiquids) return false;
 
     if (solidOnly) {
-        BlockAABB cb[3];
+        BlockAABB cb[5];
         if (getBlockAABBs(w, cx, cy, cz, cb) == 0) return false;
     }
     SelectionAABB boxes[3];

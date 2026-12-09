@@ -1,3 +1,4 @@
+#include "world/item/enchant.h"
 
 #include "world/item/bow_item.h"
 #include "world/entity/player.h"
@@ -31,15 +32,23 @@ bool BowItem::hasArrow(Player* player) {
     return false;
 }
 
-void BowItem::releaseUsing(ItemInstance*, Player* player, int duration) {
+void BowItem::releaseUsing(ItemInstance* bow, Player* player, int duration) {
     float pow = _getLaunchPower(duration);
 
     if (pow < 0.1f) return;
-    if (player->inventory->removeResource(ItemInstance(ITEM_ARROW, 1, 0), true) != 0) return;
+    const bool infinite = bow && enchLevel(*bow, ENCH_INFINITY) > 0;
+    if (!infinite && player->inventory->removeResource(ItemInstance(ITEM_ARROW, 1, 0), true) != 0) return;
 
-    g_level.addEntity(new Arrow(&g_level, player->x, player->y + player->getHeadHeight(),
-                                player->z, player->yRot, player->xRot,
-                                pow * 2.0f, pow >= 1.0f,  true));
+    Arrow* arrow = new Arrow(&g_level, player->x, player->y + player->getHeadHeight(),
+                             player->z, player->yRot, player->xRot,
+                             pow * 2.0f, pow >= 1.0f,  true);
+    if (bow) {
+        arrow->power = (unsigned char)enchLevel(*bow, ENCH_POWER);
+        arrow->punch = (unsigned char)enchLevel(*bow, ENCH_PUNCH);
+        arrow->flame = enchLevel(*bow, ENCH_FLAME) > 0;
+        if (arrow->flame) arrow->setOnFire(100);
+    }
+    g_level.addEntity(arrow);
 
     g_level.playSound(player, "random.bow", 1.0f,
                       1.0f / ((rand() / (float)RAND_MAX) * 0.4f + 1.2f) + pow * 0.5f);

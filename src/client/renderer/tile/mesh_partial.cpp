@@ -188,6 +188,56 @@ int emitCarpet(const World* w, int gx, int y, int gz, unsigned char id, unsigned
     return emitPartialBox(w, gx, y, gz, id, data, 0.0f, 0.0f, 0.0f, 1.0f, 0.0625f, 1.0f, mask, 0, out, n, true);
 }
 
+int emitPlate(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n) {
+    const float i = 1.0f / 16.0f, h = (data & 1) ? 1.0f / 32.0f : 1.0f / 16.0f;
+    int mask = (1 << F_DOWN);
+    return emitPartialBox(w, gx, y, gz, id, data, i, 0.0f, i, 1.0f - i, h, 1.0f - i, mask, 0, out, n, true);
+}
+
+// Cauldron: 2px iron walls from 3/16 up, a floor at 3..4/16 and four L-shaped
+// legs at the corners; data 1..3 = water level.
+int emitCauldron(const World* w, int gx, int y, int gz, unsigned char data, ChunkVertex* out, int n) {
+    const unsigned char id = BLOCK_CAULDRON;
+    const float p = 1.0f / 16.0f;
+    const float B[13][6] = {
+        { 0, 3*p, 0,      2*p, 1, 1 },          // walls
+        { 14*p, 3*p, 0,   1, 1, 1 },
+        { 2*p, 3*p, 0,    14*p, 1, 2*p },
+        { 2*p, 3*p, 14*p, 14*p, 1, 1 },
+        { 2*p, 3*p, 2*p,  14*p, 4*p, 14*p },    // floor
+        { 0, 0, 0,        4*p, 3*p, 2*p },      // legs
+        { 0, 0, 2*p,      2*p, 3*p, 4*p },
+        { 12*p, 0, 0,     1, 3*p, 2*p },
+        { 14*p, 0, 2*p,   1, 3*p, 4*p },
+        { 0, 0, 14*p,     4*p, 3*p, 1 },
+        { 0, 0, 12*p,     2*p, 3*p, 14*p },
+        { 12*p, 0, 14*p,  1, 3*p, 1 },
+        { 14*p, 0, 12*p,  1, 3*p, 14*p },
+    };
+    static const int kInner[4] = { F_RIGHT, F_LEFT, F_FORWARD, F_BACK };
+    const bool lava = (data & 8) != 0;
+    data &= 3;
+    for (int i = 0; i < 13; i++) {
+        const float* b = B[i];
+        const int mask = boxBoundaryMask(b[0], b[1], b[2], b[3], b[4], b[5]);
+        int hidden = (i == 4) ? ~((1 << F_TOP) | (1 << F_DOWN)) & 63 : 0;
+        if (i < 4) {
+            hidden = 1 << kInner[i];
+            n = emitPartialBox(w, gx, y, gz, id, (unsigned char)(data | 4), b[0], b[1], b[2], b[3], b[4], b[5],
+                               mask, ~(1 << kInner[i]) & 63, out, n, true);
+        }
+        n = emitPartialBox(w, gx, y, gz, id, data, b[0], b[1], b[2], b[3], b[4], b[5],
+                           mask, hidden, out, n, true);
+    }
+    int level = data & 3;
+    if (level) {
+        float h = (6.0f + 3.0f * level) / 16.0f;
+        n = emitPartialBox(w, gx, y, gz, lava ? BLOCK_CALM_LAVA : BLOCK_CALM_WATER, 0, 2*p, h - p, 2*p, 14*p, h, 14*p,
+                           0, ~(1 << F_TOP) & 63, out, n, true);
+    }
+    return n;
+}
+
 int emitStairs(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n) {
 
     float b[3][6];
@@ -543,6 +593,13 @@ int emitCake(const World* w, int gx, int y, int gz, unsigned char id, unsigned c
     float z0 = 1.0f / 16.0f, z1 = 15.0f / 16.0f;
     return emitPartialBox(w, gx, y, gz, id, data, x0, y0, z0, x1, y1, z1,
                           boxBoundaryMask(x0, y0, z0, x1, y1, z1), 0, out, n, true);
+}
+
+// Enchanting table: a 12/16 tall slab of obsidian with the cloth top.
+int emitEnchantTable(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n) {
+    const float y1 = 12.0f / 16.0f;
+    return emitPartialBox(w, gx, y, gz, id, data, 0.0f, 0.0f, 0.0f, 1.0f, y1, 1.0f,
+                          boxBoundaryMask(0.0f, 0.0f, 0.0f, 1.0f, y1, 1.0f), 0, out, n, true);
 }
 
 static inline int emitGateBox(const World* w, int gx, int y, int gz,

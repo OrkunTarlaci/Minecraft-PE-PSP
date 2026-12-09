@@ -71,12 +71,16 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
 
         { 0,       "Classic Item Pick", {"Off", "On", 0, 0}, 2, 0 },
 
+        { 0,       "Swap Stick/D-pad", {"Off", "On", 0, 0}, 2, 0 },
+
         { 0,       "Control Scheme", {"Layout 1", "Layout 2", "Layout 3", "Layout 4"}, 4, 0,
           false, 0, 0, true },
     },
     {
 
         { "Graphics", "View Distance",   {"Tiny", "Short", "Normal", "Far"}, 4, 2 },
+
+        { 0,          "FOV",             {"Normal", "80", "90", "100", "Quake Pro"}, 5, 0 },
 
         { 0,          "Clouds",          {"Off", "Fast", "Fancy"}, 3, 1 },
 
@@ -111,7 +115,7 @@ static const OptionRowDef g_optionRows[OPT_CATEGORIES][OPT_MAX_ROWS] = {
     },
 };
 
-static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 6, 12, 8 };
+static const int g_optionRowCount[OPT_CATEGORIES] = { 11, 7, 13, 8 };
 static const char* g_optionCategoryNames[OPT_CATEGORIES] = { "Game", "Controls", "Graphics", "Audio" };
 static int g_optionValueIdx[OPT_CATEGORIES][OPT_MAX_ROWS];
 
@@ -151,17 +155,18 @@ extern World g_world;
 
 #define CAT_GRAPHICS    2
 #define ROW_RENDERDIST  0
-#define ROW_CLOUDS      1
-#define ROW_LEAVES      2
-#define ROW_BOBBING     3
-#define ROW_ANIMTEX     4
-#define ROW_PARTICLES   5
-#define ROW_SMOOTHLIGHT 6
-#define ROW_BRIGHTNESS  7
-#define ROW_FPSCAP30    8
-#define ROW_MIPMAP      9
-#define ROW_DITHER      10
-#define ROW_BEDROCKFOG  11
+#define ROW_FOV         1
+#define ROW_CLOUDS      2
+#define ROW_LEAVES      3
+#define ROW_BOBBING     4
+#define ROW_ANIMTEX     5
+#define ROW_PARTICLES   6
+#define ROW_SMOOTHLIGHT 7
+#define ROW_BRIGHTNESS  8
+#define ROW_FPSCAP30    9
+#define ROW_MIPMAP      10
+#define ROW_DITHER      11
+#define ROW_BEDROCKFOG  12
 
 static const float kRenderDist[4] = { 16.0f, 32.0f, 48.0f, 64.0f };
 extern int g_lowMemPsp;
@@ -174,7 +179,8 @@ static int renderDistChoices() { return g_lowMemPsp ? 2 : 4; }
 #define ROW_AUTOJUMP     2
 #define ROW_JPLAYOUT     3
 #define ROW_CLASSICPICK  4
-#define ROW_SCHEME       5
+#define ROW_SWAPDPAD     5
+#define ROW_SCHEME       6
 
 #define CAT_GAME        0
 #define ROW_DIFFICULTY  0
@@ -228,6 +234,8 @@ static void optionsApply() {
     if (rd >= renderDistChoices()) rd = 0;
     g_optionValueIdx[CAT_GRAPHICS][ROW_RENDERDIST] = rd;
     g_viewDist    = kRenderDist[rd];
+    { extern float g_fov; int fi = g_optionValueIdx[CAT_GRAPHICS][ROW_FOV];
+      if (fi < 0 || fi > 4) fi = 0; g_fov = 70.0f + fi * 10.0f; }
     g_noMipmap    = (g_optionValueIdx[CAT_GRAPHICS][ROW_MIPMAP] == 1) ? 0 : 1;
     g_showFps     = g_optionValueIdx[CAT_GAME][ROW_SHOWFPS];
     g_showCoords  = g_optionValueIdx[CAT_GAME][ROW_SHOWCOORDS];
@@ -240,6 +248,7 @@ static void optionsApply() {
     g_autoJump     = g_optionValueIdx[CAT_CONTROLS][ROW_AUTOJUMP];
     g_japaneseLayout = g_optionValueIdx[CAT_CONTROLS][ROW_JPLAYOUT];
     g_classicPick    = g_optionValueIdx[CAT_CONTROLS][ROW_CLASSICPICK];
+    { extern int g_swapDpad; g_swapDpad = g_optionValueIdx[CAT_CONTROLS][ROW_SWAPDPAD]; }
     g_dither       = g_optionValueIdx[CAT_GRAPHICS][ROW_DITHER];
     g_fpsCap30     = g_optionValueIdx[CAT_GRAPHICS][ROW_FPSCAP30];
     g_bedrockFog   = g_optionValueIdx[CAT_GRAPHICS][ROW_BEDROCKFOG] != 0;

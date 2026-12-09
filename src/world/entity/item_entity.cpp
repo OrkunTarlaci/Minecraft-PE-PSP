@@ -226,6 +226,7 @@ void ItemEntity::addAdditonalSaveData(CompoundTag* tag) {
     it->putShort("id", (short)item.id);
     it->putByte("Count", (char)item.count);
     it->putShort("Damage", (short)item.data);
+    if (item.ench) it->putShort("Ench", (short)item.ench);
     tag->put("Item", it);
 }
 
@@ -236,6 +237,7 @@ void ItemEntity::readAdditionalSaveData(CompoundTag* tag) {
         item.id    = it->getShort("id");
         item.count = (unsigned char)it->getByte("Count");
         item.data  = it->getShort("Damage");
+        item.ench  = it->contains("Ench") ? (unsigned short)it->getShort("Ench") : 0;
     }
 }
 

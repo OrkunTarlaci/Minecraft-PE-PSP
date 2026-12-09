@@ -1,9 +1,11 @@
+#include "world/entity/entity_types.h"
 #include "world/level/level.h"
 #include "world/level/world.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/tile/material.h"
 #include "world/entity/entity.h"
 #include "world/entity/local_player.h"
+#include "world/entity/mob.h"
 #include "world/difficulty.h"
 #include "world/entity/mob_category.h"
 #include "world/level/tile/entity/tile_entity.h"
@@ -162,7 +164,7 @@ std::vector<AABB>& Level::getCubes(Entity* , const AABB& box) {
     for (int x = x0; x <= x1; x++)
         for (int y = y0 - 1; y <= y1; y++)
             for (int z = z0; z <= z1; z++) {
-                BlockAABB b[3];
+                BlockAABB b[5];
                 int n = getBlockAABBs(w, x, y, z, b);
                 for (int i = 0; i < n; i++) {
                     AABB a(b[i].x0, b[i].y0, b[i].z0, b[i].x1, b[i].y1, b[i].z1);
@@ -263,6 +265,10 @@ int Level::countInstanceOfType(int entityType) const {
     return n;
 }
 
+// Far more mobs than the PSP can tick smoothly; only stops a runaway farm
+// from running the console out of memory.
+static const int MOB_SAFETY_CAP = 300;
+
 bool Level::canCreateMore(int mobType, SpawnAttempt how, int* why) const {
     if (why) *why = MobCap::OK;
 
@@ -275,8 +281,9 @@ bool Level::canCreateMore(int mobType, SpawnAttempt how, int* why) const {
             return false;
         }
 
-        int max = egg ? MobCategory::MAX_MONSTERS_EGG : MobCategory::monster.maxPerLevel;
-        if (countInstanceOfBaseType(EntityTypes::BaseEnemy) >= max) {
+        // spawn eggs: no cap at all
+        if (egg) return true;
+        if (countInstanceOfBaseType(EntityTypes::BaseEnemy) >= MobCategory::monster.maxPerLevel) {
             if (why) *why = MobCap::TOO_MANY_ENEMIES;
             return false;
         }
@@ -285,15 +292,9 @@ bool Level::canCreateMore(int mobType, SpawnAttempt how, int* why) const {
 
     if (base == EntityTypes::BaseCreature) {
 
-        if (mobType == EntityTypes::IdChicken) {
-            int max = egg ? MobCategory::MAX_CHICKENS_EGG : MobCategory::MAX_CHICKENS_BREED;
-            if (countInstanceOfType(EntityTypes::IdChicken) >= max) {
-                if (why) *why = MobCap::TOO_MANY_CHICKENS;
-                return false;
-            }
-        }
-        int max = egg ? MobCategory::MAX_ANIMALS_EGG : MobCategory::MAX_ANIMALS_BREED;
-        if (countInstanceOfBaseType(EntityTypes::BaseCreature) >= max) {
+        // spawn eggs: no cap at all; breeding: only a safety net for PSP memory
+        if (egg) return true;
+        if (countInstanceOfBaseType(EntityTypes::BaseCreature) >= MOB_SAFETY_CAP) {
             if (why) *why = MobCap::TOO_MANY_ANIMALS;
             return false;
         }
@@ -339,17 +340,32 @@ void Level::tickEntities() {
     static int s_spawnTimer = 0;
     if (++s_spawnTimer >= SPAWN_INTERVAL) { s_spawnTimer = 0; MobSpawner::tick(this, true, false); }
 
-    if ((w->time % 400) < 2) MobSpawner::tick(this, false, true);
+    if ((w->time % 100) < 2) MobSpawner::tick(this, false, true);
 
     for (size_t i = 0; i < entities.size(); i++) {
         Entity* e = entities[i];
 
-        if (!e->removed && isLoadedAt(e->x, e->z)) {
+        // the dragon flies over the void, no terrain needed under it
+        if (!e->removed && (isLoadedAt(e->x, e->z) || e->getEntityTypeId() == EntityTypes::IdEnderDragon)) {
 
             if (e->riding) e->rideTick(); else e->tick();
+            // The local player is ticked outside this list (aiStep), so its
+            // mount has to carry it along here, as Minecart::tick does itself.
+            if (e->rider && e->rider == (Entity*)player && !e->removed) e->positionRider(false);
 
             relinkIfMoved(e);
         }
+#if !WORLD_SIZE_CHUNKS
+        // Infinite world: a mob left behind in a chunk that streamed out never
+        // ticks again, so it would never reach its own far-away despawn check
+        // and would pile up in memory as the player travels. Despawnable mobs
+        // (monsters) go the way they would have gone had they ticked; animals,
+        // items and anything else persistent stay and save with the world.
+        else if (!e->removed && e->isMob() && e != player && !e->rider && !e->riding &&
+                 ((Mob*)e)->removeWhenFarAway()) {
+            e->remove();
+        }
+#endif
     }
 
     for (size_t i = 0; i < entities.size(); ) {

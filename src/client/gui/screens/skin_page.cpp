@@ -70,7 +70,9 @@ static const SlotRect kSlot[NSLOT] = {
 
 enum { FOCUS_SKINS, FOCUS_PACKS, FOCUS_BAR };
 
-enum { PACK_DEFAULT = 0, PACK_FAVORITES = 1, PACK_FIRST_FILE = 2 };
+enum { PACK_DEFAULT = 0, PACK_FAVORITES = 1, PACK_CUSTOM = 2, PACK_FIRST_FILE = 3 };
+// Entry.pack: -1 built-in skin, -2 a PNG from data/skins (My Skins)
+enum { ENTRY_DEFAULT = -1, ENTRY_CUSTOM = -2 };
 
 #define MAX_OPEN_PACKS MAX_PACKS
 
@@ -200,6 +202,8 @@ static const NameLine* namesFind(const char* file, unsigned int size) {
 static void scanPacks() {
     snprintf(s_packName[PACK_DEFAULT], sizeof(s_packName[0]), "No Pack: Default Skins");
     snprintf(s_packName[PACK_FAVORITES], sizeof(s_packName[0]), "Favorite Skins");
+    snprintf(s_packName[PACK_CUSTOM], sizeof(s_packName[0]), "My Skins (data/skins)");
+    skinCustomScan();
     s_packCount = PACK_FIRST_FILE;
     SceUID d = sceIoDopen(assetPath("data/skinpacks"));
     if (d < 0) return;
@@ -291,6 +295,10 @@ static void loadInto(int si, int idx, float rot) {
     sl.rot = sl.rotFrom = sl.rotTo = rot;
     sl.frame = CHANGING_SKIN_FRAMES;
     const Entry& en = s_entries[idx];
+    if (en.pack == ENTRY_CUSTOM) {
+        sl.haveTex = skinCustomLoadTexture(skinCustomFile(en.idx), &sl.tex);
+        return;
+    }
     if (en.pack < 0) {
         sl.haveTex = skinDefaultLoadTexture(en.idx, &sl.tex);
         return;
@@ -344,7 +352,10 @@ static void topUpSlots() {
 static void buildEntries() {
     s_entryCount = 0;
     if (s_pack == PACK_DEFAULT) {
-        for (int i = 0; i < SKIN_DEFAULT_COUNT; i++) s_entries[s_entryCount++] = { -1, (short)i };
+        for (int i = 0; i < SKIN_DEFAULT_COUNT; i++) s_entries[s_entryCount++] = { ENTRY_DEFAULT, (short)i };
+    } else if (s_pack == PACK_CUSTOM) {
+        for (int i = 0; i < skinCustomCount() && s_entryCount < SKIN_MAX_SKINS; i++)
+            s_entries[s_entryCount++] = { ENTRY_CUSTOM, (short)i };
     } else if (s_pack == PACK_FAVORITES) {
 
         for (int f = 0; f < skinFavoriteCount(); f++) {
@@ -381,7 +392,8 @@ static void entryOption(int i, char* out, size_t cap) {
     out[0] = 0;
     if (i < 0 || i >= s_entryCount) return;
     const Entry& en = s_entries[i];
-    if (en.pack < 0) snprintf(out, cap, "default:%d", en.idx);
+    if (en.pack == ENTRY_CUSTOM) snprintf(out, cap, "custom:%s", skinCustomFile(en.idx));
+    else if (en.pack < 0) snprintf(out, cap, "default:%d", en.idx);
     else snprintf(out, cap, "%s:%d", s_openedFile[en.pack], en.idx);
 }
 
@@ -424,6 +436,10 @@ void skinPageOpen() {
     const char* colon = strrchr(worn, ':');
     if (strncmp(worn, "default:", 8) == 0) {
         center = atoi(worn + 8);
+    } else if (strncmp(worn, "custom:", 7) == 0) {
+        pack = PACK_CUSTOM;
+        center = skinCustomFind(worn + 7);
+        if (center < 0) center = 0;
     } else if (colon) {
         size_t len = (size_t)(colon - worn);
         for (int i = PACK_FIRST_FILE; i < s_packCount; i++)
@@ -636,7 +652,11 @@ void skinPageRender(MenuState& s) {
     const char* name = "";
     char origin[64] = "";
     if (skinCount() == 0) {
-        name = s_pack == PACK_FAVORITES ? "No favourite skins" : "No skins";
+        name = s_pack == PACK_FAVORITES ? "No favourite skins"
+             : s_pack == PACK_CUSTOM ? "Put PNG skins in data/skins" : "No skins";
+    } else if (s_entries[s_center].pack == ENTRY_CUSTOM) {
+        name = skinCustomName(s_entries[s_center].idx);
+        snprintf(origin, sizeof(origin), "My Skins");
     } else if (s_entries[s_center].pack < 0) {
         name = skinDefaultName(s_entries[s_center].idx);
     } else {

@@ -18,7 +18,14 @@
 #include "world/entity/monster/creeper.h"
 #include "world/entity/monster/spider.h"
 #include "world/entity/monster/pig_zombie.h"
+#include "world/entity/npc/villager.h"
+#include "world/entity/npc/iron_golem.h"
+#include "world/entity/monster/blaze.h"
+#include "world/entity/extra_mobs.h"
+#include "world/entity/animal/wolf.h"
+#include "world/entity/monster/enderman.h"
 #include "world/entity/local_player.h"
+#include "world/entity/boss/ender_dragon.h"
 #include "nbt/compound_tag.h"
 
 namespace EntityFactory {
@@ -34,6 +41,31 @@ Entity* createEntity(int typeId, Level* level) {
         case EntityTypes::IdCreeper:  return new Creeper(level);
         case EntityTypes::IdSpider:   return new Spider(level);
         case EntityTypes::IdPigZombie:return new PigZombie(level);
+        case EntityTypes::IdVillager: return new Villager(level);
+        case EntityTypes::IdIronGolem:return new IronGolem(level);
+        case EntityTypes::IdBlaze:    return new Blaze(level);
+        case EntityTypes::IdWolf:     return new Wolf(level);
+        case EntityTypes::IdSlime: return new Slime(level);
+        case EntityTypes::IdMagmaCube: return new Slime(level, true);
+        case EntityTypes::IdWitherSkeleton: return new WitherSkeleton(level);
+        case EntityTypes::IdZombieVillager: return new ZombieVillager(level);
+        case EntityTypes::IdWitch: return new Witch(level);
+        case EntityTypes::IdSilverfish: return new Silverfish(level);
+        case EntityTypes::IdOcelot: return new Ocelot(level);
+        case EntityTypes::IdCat: return new Ocelot(level, true);
+        case EntityTypes::IdSnowGolem: return new SnowGolem(level);
+        case EntityTypes::IdHorse: return new Horse(level, Horse::HORSE);
+        case EntityTypes::IdDonkey: return new Horse(level, Horse::DONKEY);
+        case EntityTypes::IdMule: return new Horse(level, Horse::MULE);
+        case EntityTypes::IdSquid: return new WaterMob(level, EntityTypes::IdSquid);
+        case EntityTypes::IdCod: return new WaterMob(level, EntityTypes::IdCod);
+        case EntityTypes::IdTropicalFish: return new WaterMob(level, EntityTypes::IdTropicalFish);
+        case EntityTypes::IdSalmon: return new WaterMob(level, EntityTypes::IdSalmon);
+        case EntityTypes::IdPufferfish: return new WaterMob(level, EntityTypes::IdPufferfish);
+        case EntityTypes::IdDolphin: return new WaterMob(level, EntityTypes::IdDolphin);
+        case EntityTypes::IdEnderman: return new Enderman(level);
+        case EntityTypes::IdEnderDragon: return new EnderDragon(level);
+        case EntityTypes::IdEnderCrystal: return new EnderCrystal(level);
         case EntityTypes::IdPainting: return new Painting(level);
         case EntityTypes::IdArrow:    return new Arrow(level);
         case EntityTypes::IdFallingTile: return new FallingTile(level);

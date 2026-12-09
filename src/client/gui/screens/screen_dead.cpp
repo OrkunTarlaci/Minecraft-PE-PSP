@@ -21,8 +21,8 @@ static const float DEAD_WAIT = 1.5f;
 
 void deadScreenOpen() {
 
-    extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen;
-    g_invOpen = g_craftOpen = g_armorOpen = g_furnaceOpen = false;
+    extern bool g_invOpen, g_craftOpen, g_armorOpen, g_furnaceOpen, g_enchOpen, g_tradeOpen;
+    g_invOpen = g_craftOpen = g_armorOpen = g_furnaceOpen = g_enchOpen = g_tradeOpen = false;
     chestClose();
     g_deadScreen = true;
     s_deadSel = 0;

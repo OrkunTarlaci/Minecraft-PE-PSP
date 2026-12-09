@@ -64,7 +64,8 @@ const unsigned int kPhys[CONTROL_SCHEMES][CA_COUNT] = {
       PSP_CTRL_CIRCLE, PSP_CTRL_TRIANGLE, PSP_CTRL_SQUARE, PSP_CTRL_L3 },
 };
 
-const bool kComboInv[CONTROL_SCHEMES] = { false, true, true, false };
+// L + R held together opens the inventory in every layout
+const bool kComboInv[CONTROL_SCHEMES] = { true, true, true, true };
 
 bool s_haveController = false;
 

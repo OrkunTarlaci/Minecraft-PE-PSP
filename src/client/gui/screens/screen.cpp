@@ -8,7 +8,7 @@
 #include <pspgu.h>
 
 extern bool g_worldBuilt;
-extern bool g_craftOpen, g_armorOpen, g_furnaceOpen, g_chestOpen, g_deadScreen;
+extern bool g_craftOpen, g_armorOpen, g_furnaceOpen, g_chestOpen, g_deadScreen, g_enchOpen, g_tradeOpen;
 
 void Screen::render(MenuState& s) {
     renderBackground(s);
@@ -46,6 +46,7 @@ Screen* menuScreen(AppScreen which) {
 Screen* overlayScreen() {
 
     if (g_signEditing)  return &signScreen();
+    if (g_creditsOpen)  return &creditsScreen();
     if (g_deadScreen)   return &deadScreen();
     if (g_paused)       return &pauseScreen();
     if (g_optionsOpen)  return &optionsScreen();
@@ -54,6 +55,8 @@ Screen* overlayScreen() {
     if (g_craftOpen)    return &craftScreen();
     if (g_armorOpen)    return &armorScreen();
     if (g_furnaceOpen)  return &furnaceScreen();
+    if (g_enchOpen)     return &enchantScreen();
+    if (g_tradeOpen)    return &tradeScreen();
     if (g_chestOpen)    return &chestScreen();
     return 0;
 }

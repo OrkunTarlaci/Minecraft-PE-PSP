@@ -40,5 +40,6 @@ void playerRespawn();
 
 void releaseWorldAndPlayer();
 void quitToMenuNoSave(MenuState& s);
+void dimensionReleaseForReload();
 
 #endif

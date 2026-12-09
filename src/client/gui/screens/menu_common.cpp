@@ -1,4 +1,5 @@
 
+#include "client/lang/lang.h"
 #include "client/gui/screens/skin_page.h"
 #include <pspgu.h>
 #include <pspkernel.h>
@@ -29,6 +30,7 @@ unsigned int menuSelectionSig(const MenuState& s) {
     for (unsigned i = 0; i < sizeof(fields) / sizeof(fields[0]); i++)
         h = (h ^ (unsigned int)fields[i]) * 16777619u;
     h = (h ^ optionsValueSig()) * 16777619u;
+    h = (h ^ titleLangSig()) * 16777619u;
     return (h ^ skinPageSig()) * 16777619u;
 }
 
@@ -203,6 +205,7 @@ void drawNinePatch(MenuState& s, float sx, float sy, float sw, float sh, float c
 
 void fontDrawTextClipped(const Font* font, float x, float y, const char* text,
                          unsigned int color, float scale, float maxWidthRaw) {
+    text = langTr(text);
     if (fontTextWidth(font, text) <= maxWidthRaw) {
         fontDrawTextShadow(font, x, y, text, color, scale);
         return;
@@ -228,6 +231,7 @@ void fontDrawTextClipped(const Font* font, float x, float y, const char* text,
 
 void fontDrawTextWrapped(const Font* font, float x, float y, const char* text,
                          unsigned int color, float scale, float maxWidthRaw) {
+    text = langTr(text);
     float lineH = font->lineHeight * scale;
     char line[96]; line[0] = '\0';
     char word[64];
@@ -481,9 +485,14 @@ void menuHintsDraw(MenuState& s) {
     }
     const bool onOptions = optionsScreenUp(s);
 
+    const bool langBox = s.screen == SCREEN_TITLE && titleLangBoxOpen();
     hints[n++] = menuFaceHint(true, onOptions ? "Toggle" : "Select");
-    if (s.screen != SCREEN_TITLE)
+    if (s.screen != SCREEN_TITLE || langBox)
         hints[n++] = menuFaceHint(false, "Back");
+    if (s.screen == SCREEN_TITLE && !langBox)
+        hints[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Language" };
+    if (s.screen == SCREEN_TITLE && !langBox)
+        hints[n++] = menuFaceHint(false, "Skins");
 
     if (s.screen == SCREEN_CREATE)
         hints[n++] = (ButtonHint){ BTN_ICON_TRIANGLE, PSP_CTRL_TRIANGLE, "Advanced" };
@@ -510,3 +519,4 @@ void guiOpenCrafting(bool stonecutter) {
     craftOpen(Recipe::SIZE_3X3, stonecutter ? CRAFT_STONECUTTER : CRAFT_WORKBENCH);
 }
 void guiChatMessage(const char* msg) { hudChatMessage(msg); }
+void guiOpenEnchanting(int x, int y, int z) { enchantOpen(x, y, z); }

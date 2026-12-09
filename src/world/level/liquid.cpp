@@ -413,8 +413,21 @@ void worldScheduleChunkTicks(World* w, int cx, int cz) {
 }
 
 void worldScheduleLoadedTicks(World* w) {
-    for (int x = 0; x < WORLD_W; x++)
-    for (int z = 0; z < WORLD_D; z++)
+    // Walk the resident window, not 0..WORLD_W: in an infinite world the player
+    // (and so the loaded chunks) can be anywhere.
+    int ox = 0, oz = 0;
+    if (w->slotN) {
+        int minCx = 0x7FFFFFFF, minCz = 0x7FFFFFFF;
+        for (int i = 0; i < w->slotN * w->slotN; i++) {
+            const LevelChunk* c = &w->slots[i];
+            if (!c->resident) continue;
+            if (c->x < minCx) minCx = c->x;
+            if (c->z < minCz) minCz = c->z;
+        }
+        if (minCx != 0x7FFFFFFF) { ox = minCx * 16; oz = minCz * 16; }
+    }
+    for (int x = ox; x < ox + WORLD_W; x++)
+    for (int z = oz; z < oz + WORLD_D; z++)
     for (int y = 0; y < WORLD_H; y++) {
         unsigned char id = worldBlock(w, x, y, z);
         if (id == BLOCK_FIRE) { scheduleFire(w, x, y, z); continue; }
@@ -431,8 +444,7 @@ void worldTick(World* w) {
     w->time++;
 
     if (worldNightModeTick(w)) {}
-    else if (!g_level.player->inventory->isCreative()) w->dayTime++;
-    else if (w->dayTime != CREATIVE_STOP_TIME) w->dayTime = CREATIVE_STOP_TIME;
+    else w->dayTime++;   // day and night pass in creative too
     worldUpdateSkyDarken(w);
 
     profBegin(PROF_TRAND);

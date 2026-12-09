@@ -134,6 +134,7 @@ bool FillingContainer::add(ItemInstance& item) {
         int moved = item.count < max ? item.count : max;
         delete items[slot];
         items[slot] = new ItemInstance(item.id, (short)moved, item.data);
+        items[slot]->ench = item.ench;
         linkEmptySlot(slot);
         item.count -= moved;
     }

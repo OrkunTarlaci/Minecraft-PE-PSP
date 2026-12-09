@@ -12,6 +12,8 @@ public:
     virtual bool hurt(Entity* source, int damage);
     virtual int  getEntityTypeId() const;
     virtual int  getAttackTime() { return 40; }
+    // Nether natives spawn in any light.
+    virtual bool canSpawn() { return Mob::canSpawn(); }
 
     virtual const char* getAmbientSound() { return "mob.zombiepig.zpig"; }
     virtual const char* getHurtSound()    { return "mob.zombiepig.zpighurt"; }

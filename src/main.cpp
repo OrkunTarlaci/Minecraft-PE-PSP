@@ -1,4 +1,5 @@
 
+#include "client/lang/lang.h"
 #include <pspkernel.h>
 #include <pspsysmem.h>
 #include <pspiofilemgr.h>
@@ -98,6 +99,11 @@ static bool faultFresh(FaultAge& a, unsigned int sig) {
 }
 
 static float drawFaultCounters(MenuState& s, float ty) {
+#ifndef AUTOSTART_WORLD
+    // Renderer health counters (POST LATE, GE-LIST ...) are for test builds;
+    // players only saw them as puzzling yellow text in the corner.
+    (void)s; return ty;
+#endif
     extern unsigned int g_listPeakBytes, g_listOverruns;
     char buf[160];
 
@@ -416,6 +422,7 @@ int main(int argc, char* argv[]) {
     static MenuState s;
 
     s.haveFont         = loadFnt(&s.font, "data/images/font/default8.png");
+    langInit();
 
     s.haveGui          = loadTexVram(&s.guiAtlas, "data/images/gui/gui_game.png", GU_PSM_4444);
 
@@ -443,6 +450,26 @@ int main(int argc, char* argv[]) {
     s.topSelected = 0;
     s.listScrollX = 0.0f;
     s.selected = 0;
+#ifdef AUTOSTART_WORLD
+    // Test builds only: open the most recent world straight away.
+    if (FILE* cf = fopen("createtest.txt", "r")) { fclose(cf); s.screen = SCREEN_CREATE; }
+    else if (s.worlds.count > 0) { s.worldSelected = 0; s.screen = SCREEN_GAME; }
+    else {
+        // newworld.txt "<seed>": no worlds yet, so make a creative one with it
+        FILE* nf = fopen("newworld.txt", "r");
+        long nseed = 0;
+        if (nf && fscanf(nf, "%ld", &nseed) == 1) {
+            char created[64];
+            int ntype = s.newWorldType, nmode = 1;   // optional: "<seed> <type> <mode>"
+            if (fscanf(nf, "%d %d", &ntype, &nmode) < 1) ntype = s.newWorldType;
+            if (worldListCreate(&s.worlds, "Test", created, nmode, nseed, ntype, s.newWorldGenMask)) {
+                s.worldSelected = s.worlds.count - 1;
+                s.screen = SCREEN_GAME;
+            }
+        }
+        if (nf) fclose(nf);
+    }
+#endif
     s.optFocus = 1;
     s.optCategory = 0;
     s.optTabHighlight = 0;
@@ -509,11 +536,29 @@ int main(int argc, char* argv[]) {
                          PSP_CTRL_VOLUP | PSP_CTRL_VOLDOWN |
                          PSP_CTRL_WLAN_UP | PSP_CTRL_REMOTE |
                          PSP_CTRL_DISC | PSP_CTRL_MS);
+        {
+            // Options > Controls > Swap Stick/D-pad: for pads (or emulator
+            // mappings) whose thumbstick arrives as the D-pad. The D-pad then
+            // walks and the analog stick does the D-pad's jobs.
+            extern int g_swapDpad;
+            if (g_swapDpad && !systemFrame) {
+                const unsigned int DIRS = PSP_CTRL_UP | PSP_CTRL_DOWN | PSP_CTRL_LEFT | PSP_CTRL_RIGHT;
+                const unsigned int dp = pad.Buttons & DIRS;
+                const int ax = pad.Lx, ay = pad.Ly, SDZ = 60;
+                pad.Buttons &= ~DIRS;
+                if (ax < 128 - SDZ) pad.Buttons |= PSP_CTRL_LEFT;
+                if (ax > 128 + SDZ) pad.Buttons |= PSP_CTRL_RIGHT;
+                if (ay < 128 - SDZ) pad.Buttons |= PSP_CTRL_UP;
+                if (ay > 128 + SDZ) pad.Buttons |= PSP_CTRL_DOWN;
+                pad.Lx = (unsigned char)(128 + ((dp & PSP_CTRL_RIGHT) ? 127 : 0) - ((dp & PSP_CTRL_LEFT) ? 128 : 0));
+                pad.Ly = (unsigned char)(128 + ((dp & PSP_CTRL_DOWN) ? 127 : 0) - ((dp & PSP_CTRL_UP) ? 128 : 0));
+            }
+        }
         unsigned int currentBtn = pad.Buttons;
 
-        extern bool g_invOpen, g_chestOpen, g_furnaceOpen, g_craftOpen, g_armorOpen;
+        extern bool g_invOpen, g_chestOpen, g_furnaceOpen, g_craftOpen, g_armorOpen, g_enchOpen, g_tradeOpen;
         extern bool g_paused, g_optionsOpen;
-        bool inGameMenu = g_invOpen || g_chestOpen || g_furnaceOpen || g_craftOpen ||
+        bool inGameMenu = g_invOpen || g_chestOpen || g_furnaceOpen || g_craftOpen || g_enchOpen || g_tradeOpen ||
                           g_armorOpen || g_paused || g_optionsOpen;
 
         if (menuScreen(s.screen) || inGameMenu) {
@@ -618,6 +663,14 @@ int main(int argc, char* argv[]) {
             if (!g_invOpen && !g_photoPending && !g_hideGui) {
 
                 float ty = 10.0f;
+                {
+                    // In survival the hearts (and armour) sit in the top-left
+                    // corner: start the FPS / coordinate lines below them.
+                    extern int g_barOnTop;
+                    if (g_worldBuilt && g_level.player && !g_barOnTop &&
+                        !g_level.player->inventory->isCreative())
+                        ty = g_level.player->getArmorValue() > 0 ? 46.0f : 26.0f;
+                }
                 if (g_showFps) {
                     char fpsBuf[32];
 #if PROF
@@ -753,6 +806,18 @@ int main(int argc, char* argv[]) {
                                   (int)floorf(g_level.player->y - 1.62f),
                                   (int)floorf(g_level.player->z));
                     fontDrawTextShadow(&s.font, 10, ty, posBuf, 0xFFE0E0E0u, 1.0f);
+                }
+
+                // day counter in the top-right corner (below the hunger bar in survival)
+                if (g_worldBuilt && g_level.player) {
+                    extern int g_barOnTop;
+                    extern World g_world;
+                    const float dy = (!g_barOnTop && !g_level.player->inventory->isCreative()) ? 26.0f : 10.0f;
+                    char dayBuf[48];
+                    std::snprintf(dayBuf, sizeof(dayBuf), "%s %ld", langTr("Day"),
+                                  g_world.dayTime / TICKS_PER_DAY + 1);
+                    const float dw = fontTextWidth(&s.font, dayBuf);
+                    fontDrawTextShadow(&s.font, 480.0f - 10.0f - dw, dy, dayBuf, 0xFFE0E0E0u, 1.0f);
                 }
             }
 

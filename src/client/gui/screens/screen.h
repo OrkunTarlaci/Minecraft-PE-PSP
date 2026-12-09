@@ -36,10 +36,13 @@ Screen& optionsScreen();
 Screen& pauseScreen();
 Screen& craftScreen();
 Screen& furnaceScreen();
+Screen& enchantScreen();
+Screen& tradeScreen();
 Screen& chestScreen();
 Screen& armorScreen();
 Screen& inBedScreen();
 Screen& deadScreen();
+Screen& creditsScreen();
 Screen& signScreen();
 
 Screen* menuScreen(AppScreen which);

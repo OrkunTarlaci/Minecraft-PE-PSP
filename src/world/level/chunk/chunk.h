@@ -40,7 +40,7 @@ enum { BLOCK_AIR = 0,
        BLOCK_DOUBLE_SLAB = 43, BLOCK_SLAB = 44,
        BLOCK_BRICKS = 45, BLOCK_TNT = 46, BLOCK_BOOKSHELF = 47,
        BLOCK_MOSSY_COBBLE = 48, BLOCK_OBSIDIAN = 49, BLOCK_TORCH = 50,
-       BLOCK_FIRE = 51,
+       BLOCK_FIRE = 51, BLOCK_MOB_SPAWNER = 52,
        BLOCK_STAIRS_PLANKS = 53, BLOCK_CHEST = 54,
        BLOCK_ORE_DIAMOND = 56,
        BLOCK_DIAMOND_BLOCK = 57, BLOCK_CRAFTING_TABLE = 58,
@@ -49,7 +49,8 @@ enum { BLOCK_AIR = 0,
        BLOCK_FURNACE = 61, BLOCK_FURNACE_LIT = 62,
 
        BLOCK_SIGN = 63,
-       BLOCK_DOOR_WOOD = 64, BLOCK_LADDER = 65,
+       BLOCK_DOOR_WOOD = 64, BLOCK_LADDER = 65, BLOCK_STONE_PLATE = 70, BLOCK_WOOD_PLATE = 72,
+       BLOCK_CAULDRON = 118, BLOCK_FLOWER_POT = 140,
 
        BLOCK_RAIL = 66,
        BLOCK_STAIRS_COBBLESTONE = 67, BLOCK_WALL_SIGN = 68, BLOCK_DOOR_IRON = 71,
@@ -59,7 +60,10 @@ enum { BLOCK_AIR = 0,
        BLOCK_CACTUS = 81,
        BLOCK_CLAY = 82,
        BLOCK_REEDS = 83,
-       BLOCK_FENCE = 85, BLOCK_NETHERRACK = 87, BLOCK_GLOWSTONE = 89,
+       BLOCK_FENCE = 85, BLOCK_NETHERRACK = 87, BLOCK_SOUL_SAND = 88, BLOCK_GLOWSTONE = 89,
+       BLOCK_PORTAL = 90,
+       BLOCK_ENCHANT_TABLE = 116, BLOCK_END_PORTAL = 119, BLOCK_END_PORTAL_FRAME = 120, BLOCK_END_STONE = 121, BLOCK_DRAGON_EGG = 122,
+       BLOCK_QUARTZ_ORE = 153,
        BLOCK_CAKE = 92,
 
        BLOCK_INVISIBLE_BEDROCK = 95,
@@ -137,6 +141,36 @@ static inline bool isSlab(unsigned char id)   { return id == BLOCK_SLAB || id ==
 static inline bool isPane(unsigned char id)   { return id == BLOCK_GLASS_PANE || id == BLOCK_IRON_BARS; }
 
 static inline bool isCarpet(unsigned char id) { return id == BLOCK_CARPET; }
+// pressure plates: data bit 0 = pressed
+// flower pot data -> plant (Java 1.4 values: 1 rose, 2 dandelion, 3-6 saplings,
+// 7/8 red/brown mushroom, 9 cactus, 10 dead bush, 11 fern)
+static inline void flowerPotPlant(unsigned char data, unsigned char* id, unsigned char* d) {
+    *d = 0;
+    switch (data & 15) {
+        case 1: *id = BLOCK_ROSE; break;
+        case 2: *id = BLOCK_FLOWER; break;
+        case 3: case 4: case 5: case 6: *id = BLOCK_SAPLING; *d = (unsigned char)((data & 15) - 3); break;
+        case 7: *id = BLOCK_MUSHROOM_RED; break;
+        case 8: *id = BLOCK_MUSHROOM_BROWN; break;
+        case 9: *id = BLOCK_CACTUS; break;
+        case 10: *id = BLOCK_TALLGRASS; *d = 0; break;
+        case 11: *id = BLOCK_TALLGRASS; *d = 2; break;
+        default: *id = 0; break;
+    }
+}
+static inline int flowerPotDataFor(int id, int d) {
+    switch (id) {
+        case BLOCK_ROSE: return 1;
+        case BLOCK_FLOWER: return 2;
+        case BLOCK_SAPLING: return 3 + (d & 3);
+        case BLOCK_MUSHROOM_RED: return 7;
+        case BLOCK_MUSHROOM_BROWN: return 8;
+        case BLOCK_CACTUS: return 9;
+        case BLOCK_TALLGRASS: return d == 0 ? 10 : d == 2 ? 11 : 0;
+        default: return 0;
+    }
+}
+static inline bool isPlate(unsigned char id) { return id == BLOCK_STONE_PLATE || id == BLOCK_WOOD_PLATE; }
 
 static inline bool isHayBlock(unsigned char id) { return id == BLOCK_HAY_BLOCK; }
 
@@ -186,7 +220,7 @@ static inline unsigned char dynOf(unsigned char id) {
     return id == BLOCK_CALM_WATER ? BLOCK_WATER : id == BLOCK_CALM_LAVA ? BLOCK_LAVA : id;
 }
 
-static inline bool isHeavyTile(unsigned char id) { return id == BLOCK_SAND || id == BLOCK_GRAVEL; }
+static inline bool isHeavyTile(unsigned char id) { return id == BLOCK_SAND || id == BLOCK_GRAVEL || id == BLOCK_DRAGON_EGG; }
 
 static inline bool isReplaceable(unsigned char id) { return Tile::tiles[id]->replaceable; }
 
@@ -272,7 +306,8 @@ static inline bool isCrossShaped(unsigned char id) {
 static inline bool isLeaf(unsigned char id) { return id == BLOCK_LEAVES; }
 static inline bool isLog(unsigned char id) { return id == BLOCK_LOG; }
 static inline bool isWool(unsigned char id) { return id == BLOCK_WOOL; }
-static inline bool isGlass(unsigned char id) { return id == BLOCK_GLASS; }
+static inline bool isGlass(unsigned char id) { return id == BLOCK_GLASS || id == BLOCK_MOB_SPAWNER; }   // alpha-cut cubes
+static inline bool isPortalBlock(unsigned char id) { return id == BLOCK_PORTAL || id == BLOCK_END_PORTAL; }
 
 enum { LEAF_TYPE_MASK = 3, LEAF_OAK = 0, LEAF_SPRUCE = 1, LEAF_BIRCH = 2,
        LEAF_JUNGLE = 3,
@@ -346,6 +381,14 @@ int emitPartialBox(const World* w, int gx, int y, int gz, unsigned char id, unsi
                    bool fullTileUV = false, int edgeFaceMask = 0);
 int emitSlab(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitCarpet(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
+int emitPlate(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
+int emitCauldron(const World* w, int gx, int y, int gz, unsigned char data, ChunkVertex* out, int n);
+int emitFlowerPot(const World* w, int gx, int y, int gz, unsigned char data, unsigned int bright, ChunkVertex* out, int n);
+int boxBoundaryMask(float x0, float y0, float z0, float x1, float y1, float z1);
+#define CAULDRON_VERTS (18 * 36)
+#define FLOWER_POT_VERTS (6 * 36)
+#define DRAGON_EGG_VERTS (8 * 36)
+int emitDragonEgg(const World* w, int gx, int y, int gz, ChunkVertex* out, int n);
 int emitStairs(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 
 int emitPane(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
@@ -355,6 +398,7 @@ int emitDoor(const World* w, int gx, int y, int gz, unsigned char id, unsigned c
 int emitTrapdoor(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitFenceGate(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitCake(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
+int emitEnchantTable(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitTorch(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitBed(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitMelonStem(const World* w, ChunkVertex* out, int n, int gx, int y, int gz, unsigned char id, unsigned char data, unsigned int bright);

@@ -13,6 +13,8 @@
 #include "util/mth.h"
 #include <cmath>
 #include "client/gui/hud.h"
+#include "world/level/tile/fire.h"
+#include "world/inventory/inventory.h"
 
 static const float RAD = 180.0f / Mth::PI;
 static const float DEG = Mth::PI / 180.0f;
@@ -22,6 +24,15 @@ void Throwable::configure(int t) {
     setSize(0.25f, 0.25f);
     if (t == EntityTypes::IdThrownEgg) {
         itemId = ITEM_EGG;      entityRendererId = ER_THROWNEGG_RENDERER;
+    } else if (t == EntityTypes::IdSmallFireball) {
+        itemId = ITEM_FIRE_CHARGE; entityRendererId = ER_SNOWBALL_RENDERER;
+        setSize(0.3125f, 0.3125f);
+    } else if (t == EntityTypes::IdEnderPearl) {
+        itemId = ITEM_ENDER_PEARL; entityRendererId = ER_SNOWBALL_RENDERER;
+    } else if (t == EntityTypes::IdWitchPotion) {
+        itemId = ITEM_GLASS_BOTTLE; entityRendererId = ER_SNOWBALL_RENDERER;
+    } else if (t == EntityTypes::IdEyeSignal) {
+        itemId = ITEM_EYE_OF_ENDER; entityRendererId = ER_SNOWBALL_RENDERER;
     } else {
         itemId = ITEM_SNOWBALL; entityRendererId = ER_SNOWBALL_RENDERER;
     }
@@ -85,13 +96,44 @@ void Throwable::onHit() {
             level->addEntity(c);
         }
     }
-    particlesThrowPoof(x, y, z, itemFlatIcon(itemId, 0));
+    if (type == EntityTypes::IdEnderPearl && ownerId == 0 && level->player && level->player->isAlive()) {
+        LocalPlayer* p = level->player;
+        p->setPos(x, y + PLAYER_EYE + 0.05f, z);
+        p->xo = p->xOld = p->x; p->yo = p->yOld = p->y; p->zo = p->zOld = p->z;
+        p->xd = p->yd = p->zd = 0.0f;
+        p->fallDistance = 0.0f;
+        if (!p->inventory->isCreative()) p->hurt(0, 5);
+        level->playSound(x, y, z, "mob.endermen.portal", 1.0f, 1.0f);
+    }
+    if (type == EntityTypes::IdWitchPotion) {
+        level->playSound(x, y, z, "random.glass", 1.0f, 1.0f);
+        for (int i = 0; i < 10; i++) particlesSmoke(x + sharedRandom.nextFloat() - 0.5f, y + sharedRandom.nextFloat() * 0.5f, z + sharedRandom.nextFloat() - 0.5f);
+    }
+    if (type == EntityTypes::IdSmallFireball) particlesSmoke(x, y, z);
+    else particlesThrowPoof(x, y, z, itemFlatIcon(itemId, 0));
     remove();
 }
 
 void Throwable::tick() {
     xOld = x; yOld = y; zOld = z;
     baseTick();
+
+    if (type == EntityTypes::IdEyeSignal) {
+        // floats towards the portal room for a couple of seconds, then drops
+        x += xd; y += yd; z += zd;
+        yd *= 0.85f;
+        setPos(x, y, z);
+        particlesSuspended(x, y, z);
+        if (++life >= 50) {
+            const bool keep = sharedRandom.nextInt(5) > 0;
+            if (keep) spawnAtLocation(ITEM_EYE_OF_ENDER, 1);
+            level->playSound(x, y, z, keep ? "mob.endermen.portal" : "mob.endereye.dead", 1.0f, 1.0f);
+            particlesThrowPoof(x, y, z, itemFlatIcon(itemId, 0));
+            remove();
+        }
+        return;
+    }
+    if (type == EntityTypes::IdSmallFireball) particlesSmoke(x, y + 0.15f, z);
 
     float nx = x + xd, ny = y + yd, nz = z + zd;
     BlockHit tileHit = worldClip(level->w, x, y, z, nx, ny, nz, false, true);
@@ -128,13 +170,26 @@ void Throwable::tick() {
         }
         if (hitEntity) {
 
-            if (hitPlayer) level->player->hurt(this, 0);
-            else           hitEntity->hurt(this, 0);
+            int dmg = (type == EntityTypes::IdSmallFireball) ? 5 : (type == EntityTypes::IdWitchPotion) ? 6 : 0;
+            if (type == EntityTypes::IdSnowball && hitEntity->isEntityType(EntityTypes::IdBlaze)) dmg = 3;
+            if (type == EntityTypes::IdSmallFireball && !hitEntity->isFireImmune()) hitEntity->setOnFire(5);
+            if (hitPlayer) level->player->hurt(this, dmg);
+            else           hitEntity->hurt(this, dmg);
             onHit();
             return;
         }
     }
-    if (tileHit.hit) { onHit(); return; }
+    if (tileHit.hit) {
+        if (type == EntityTypes::IdSmallFireball) {
+            // set the block in front of the hit face alight
+            const int f = (tileHit.face >= 0 && tileHit.face < 6) ? tileHit.face : F_TOP;
+            const int fx = tileHit.x + kFaceNeighbor[f][0], fy = tileHit.y + kFaceNeighbor[f][1], fz = tileHit.z + kFaceNeighbor[f][2];
+            if (worldBlock(level->w, fx, fy, fz) == BLOCK_AIR) firePlace(level->w, fx, fy, fz);
+        }
+        x = nx; y = ny; z = nz;
+        onHit();
+        return;
+    }
 
     x += xd; y += yd; z += zd;
     float sd = Mth::sqrt(xd * xd + zd * zd);
@@ -149,8 +204,9 @@ void Throwable::tick() {
             particlesBubble(x - xd * s, y - yd * s, z - zd * s, xd, yd, zd);
         }
     }
+    if (type == EntityTypes::IdSmallFireball) inertia = 1.0f;
     xd *= inertia; yd *= inertia; zd *= inertia;
-    yd -= 0.03f;
+    if (type != EntityTypes::IdSmallFireball) yd -= 0.03f;
     setPos(x, y, z);
 
     if (++life >= 60 * TicksPerSecond) remove();
