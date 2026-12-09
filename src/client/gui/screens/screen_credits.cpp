@@ -51,6 +51,9 @@ static const CreditLine LINES[] = {
     { "PSP Port", C_AQUA, 0 },
     { "MCPSP", C_WHITE, 0 },
     { "", 0, 0 },
+    { "Extended Edition", C_AQUA, 0 },
+    { "Orkun Tarlac\xb4", C_WHITE, 0 },   /* \xb4 = dotless i in the font */
+    { "", 0, 0 },
     { "Sounds and Textures", C_AQUA, 0 },
     { "Mojang Studios", C_WHITE, 0 },
     { "", 0, 0 },

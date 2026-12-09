@@ -4,6 +4,7 @@
 #include "world/entity/extra_mobs.h"
 #include "world/entity/mob_factory.h"
 #include "client/gui/hud.h"
+#include "client/gui/screens/menu.h"
 #include "world/level/levelgen/nether_fortress.h"
 #include "client/achievement/achievements.h"
 #include "world/entity/npc/village_life.h"
@@ -263,6 +264,8 @@ void villageAutotest() {
         }
         if (s_ht && ticks > 80) { p->yRot = 0.0f; p->xRot = 10.0f; }
     }
+    // creditstest.txt: roll the end credits
+    if (ticks == 80) { FILE* tf = fopen("creditstest.txt", "r"); if (tf) { fclose(tf); creditsOpen(); } }
     // portaltest.txt: a lit nether portal four blocks ahead, seen at an angle
     {
         static bool s_pt = false; static int bx, by, bz;

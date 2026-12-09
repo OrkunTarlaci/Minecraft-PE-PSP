@@ -897,3 +897,4 @@ Gold Nugget=Золотой самородок
 Regeneration and two extra hearts for two minutes.=Регенерация и два лишних сердца на две минуты.
 Regeneration, four extra hearts, resistance and fire resistance.=Регенерация, четыре лишних сердца, сопротивление и огнестойкость.
 Nine make a gold ingot. Eight around an apple make a golden apple.=Девять дают золотой слиток. Восемь вокруг яблока дают золотое яблоко.
+Extended Edition=Расширенное издание

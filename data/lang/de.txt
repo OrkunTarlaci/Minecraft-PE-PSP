@@ -897,3 +897,4 @@ Gold Nugget=Goldklumpen
 Regeneration and two extra hearts for two minutes.=Regeneration und zwei Extraherzen für zwei Minuten.
 Regeneration, four extra hearts, resistance and fire resistance.=Regeneration, vier Extraherzen, Resistenz und Feuerresistenz.
 Nine make a gold ingot. Eight around an apple make a golden apple.=Neun ergeben einen Goldbarren. Acht um einen Apfel ergeben einen goldenen Apfel.
+Extended Edition=Erweiterte Edition
