@@ -8,6 +8,8 @@ modern Minecraft. Runs on every PSP model and in PPSSPP.
 This is a fork of [Pencea-Flavius/Minecraft-PE-PSP](https://github.com/Pencea-Flavius/Minecraft-PE-PSP)
 (a source port of MCPE 0.6.1). Extended Edition by **Orkun Tarlacı**.
 
+**English** · [Türkçe](#türkçe) · [Deutsch](#deutsch) · [Русский](#русский)
+
 ## Download & play
 
 1. Download **`MCPSP-PSP-extended.zip`** from [Releases](https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest).
@@ -41,6 +43,27 @@ ve ticaret, Nether ve End, Ender Ejderhası, büyü masası, onlarca yeni yarat�
 çiftleşme, altın elmalar, büyük çöller ve Türkçe dil desteği eklendi.
 [Releases](https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest)
 sayfasından zip'i indir, `MCPSP` klasörünü hafıza kartında `PSP/GAME/` içine at.
+Dili oyunda **Options → Language** bölümünden Türkçe yapabilirsin.
+
+## Deutsch
+
+Eine erweiterte Version von Minecraft Pocket Edition für die PSP. Neu sind unter
+anderem eine unendliche Welt, Dörfer und Handel, der Nether und das End mit dem
+Enderdrachen, der Zaubertisch, Dutzende neue Kreaturen, Tierzucht, goldene Äpfel,
+große Wüsten und eine deutsche Übersetzung.
+Lade die Zip-Datei unter [Releases](https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest)
+herunter und kopiere den Ordner `MCPSP` auf dem Memory Stick nach `PSP/GAME/`.
+Die Sprache stellst du im Spiel unter **Options → Language** auf Deutsch um.
+
+## Русский
+
+Расширенная версия Minecraft Pocket Edition для PSP. Добавлены бесконечный мир,
+деревни и торговля, Нижний мир и Край с Эндер-драконом, стол зачарования,
+десятки новых существ, разведение животных, золотые яблоки, большие пустыни
+и русский язык.
+Скачай zip-архив на странице [Releases](https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest)
+и скопируй папку `MCPSP` на карту памяти в `PSP/GAME/`.
+Язык меняется в игре: **Options → Language** → Русский.
 
 ## Building
 
