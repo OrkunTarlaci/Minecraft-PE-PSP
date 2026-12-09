@@ -6,10 +6,16 @@ Başlangıç noktası: Pencea-Flavius/Minecraft-PE-PSP v1.9.9 (MCPE 0.6.1 tabanl
 PSP portu). Kaynak kod: C:\Users\MSI\Desktop\MCPSP-src
 Orijinal oyun dosyasının yedeği: MCPSP\EBOOT_original_v1.9.9.PBP
 
-Oyun klasörleri (üçünde de aynı son sürüm var):
+PROJE TESLİM KLASÖRÜ: Masaüstü\psp MC devir teslim
+  (kaynak kod + PSP'ye hazır oyun + GitHub zip'i + bu not; ayrıntı bölüm 14)
+GitHub: https://github.com/OrkunTarlaci/Minecraft-PE-PSP
+İndirme: https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest
+
+Oyun klasörleri (hepsinde aynı son sürüm var):
   - MCPSP          : asıl oyun klasörü
-  - psp mc test1   : PSP'ye atılacak / test klasörü
-  - MCPSP-test     : kullanıcının oynadığı klasör
+  - psp mc test1   : test klasörü (Türkçe)
+  - MCPSP-test     : emülatörde oynanan klasör
+  - psp test 2     : gerçek PSP'ye atılacak temiz kopya (kayıt yok)
 
 PSP'ye kurulum: klasörü olduğu gibi hafıza kartında PSP/GAME/ içine kopyala.
 EBOOT.PBP ile data/ klasörü hep yan yana olmalı.
@@ -182,7 +188,13 @@ EBOOT.PBP ile data/ klasörü hep yan yana olmalı.
   Çıktı: MCPSP-src\EBOOT.PBP
 - Test sürümü için EXTRA_CFLAGS=-DAUTOSTART_WORLD (dünyayı kendiliğinden açar;
   newworld.txt, viewpoint.txt, createtest.txt gibi test dosyalarını okur).
-  Bu bayrak dağıtılan sürümde YOK.
+  Bu bayrak dağıtılan sürümde YOK. Test dosyaları oyun klasörüne konur:
+  horsetest.txt (yetişkin + yavru at), creditstest.txt (jenerik ekranı),
+  tradetest.txt, enchtest.txt, portaltest.txt, endtest.txt.
+  Bayrak değiştirince ~/mcpsp içindeki ilgili .o dosyaları silinmeli
+  (main, player, dimension, village_life, mcpegen, feature_village,
+  feature_temples, screen_title, screen_create, screen_enchant,
+  local_player, level_storage).
 - Sürüm dağıtırken kopyalanacaklar: EBOOT.PBP, data/lang/*.txt,
   data/images/font/default8.png (değiştiyse), yeni doku/ses dosyaları.
 - Ses paketi uyarısı: tools/add_sounds.py ilk haliyle çalıştırılırsa
@@ -204,6 +216,11 @@ EBOOT.PBP ile data/ klasörü hep yan yana olmalı.
 - Bataklıkta sarmaşık ve nilüfer yok (oyunda bu bloklar yok).
 - İzometrik harita sınırsız dünyada çalışmıyor ("Map render failed").
 - HD skinler (128x128 ve üstü) okunmuyor.
+- Derlenip emülatörde ELLE DENENMEMİŞ son eklemeler: altın elma etkileri
+  ve altın kalpler, kurt/kedi/at-eşek çiftleşmesi, köylülerin zombiden
+  kaçması, balıkların suyun altında kalması, magma küpü oranı, büyük
+  çöller ve piramit seyrekliği. (Büyük çöl oranı oyun dışında bir test
+  programıyla ölçüldü: dünyanın ~%18'i çöl.) Jenerik ekranı denendi.
 
 11. SON EKLENENLER
 ------------------
@@ -265,3 +282,32 @@ GitHub:
   git push fork main-orkun:main).
 - tools/ altındaki *_backup, test_*.png gibi yerel yedekler ve *.bak
   dosyaları .gitignore ile depoya girmiyor.
+
+
+14. PROJE SONU - TESLİM KLASÖRÜ VE YAYIN
+---------------------------------------
+- Jenerik ekranına (Ender Ejderhası'ndan sonra kayan ekran) eklendi:
+  "Genişletilmiş Sürüm / Orkun Tarlacı" (PSP Uyarlaması'nın altında;
+  İngilizce "Extended Edition", 4 dilde çevrili).
+- GitHub'da yayın: "MCPSP v1.9.9 Extended Edition" (etiket v1.9.9-extended),
+  indirilecek dosya MCPSP-PSP-extended.zip. Zip'teki oyun İngilizce açılır
+  (language.txt yok); oyun içinde Options -> Language'den değiştirilir.
+  Release'e dosya eklerken zip "Attach binaries" kutusuna bırakılmalı
+  (açıklama kutusu en fazla 25 MB alır).
+- Ana sayfadaki README'ye bu sürümün eklediklerini anlatan İngilizce ve
+  Türkçe bölüm yazıldı.
+
+Masaüstü\psp MC devir teslim klasörünün içi:
+  YAPILAN_ISLER.txt         : bu not
+  Kaynak Kod\               : MCPSP-src'nin tam kopyası (.git dahil;
+                              GitHub Desktop ile açılıp devam edilebilir)
+  PSP Oyun\MCPSP\           : PSP'ye hazır oyun, kayıtsız ve İngilizce açılır.
+                              Hafıza kartında PSP/GAME/ içine kopyala.
+  MCPSP-PSP-extended.zip    : GitHub'daki indirilebilir sürümle aynı zip.
+  EBOOT_original_v1.9.9.PBP : değişikliklerden önceki orijinal oyun.
+
+Projeye devam etmek isteyen için kısa yol:
+  1) Kaynak Kod klasörünü (veya MCPSP-src'yi) GitHub Desktop'a ekle.
+  2) WSL'de pspdev kurulu olmalı; tools/wsl_build.sh ile derle.
+  3) Çıkan EBOOT.PBP'yi data/ ile birlikte oyun klasörüne koy.
+  4) Commit + Push ile GitHub'a gönder; yeni bir Release açıp zip ekle.
