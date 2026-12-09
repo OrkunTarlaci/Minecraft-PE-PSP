@@ -29,6 +29,39 @@ This doesn't mean however it isn't improved upon, the current feature set sits a
 > Join the Discord for build help, bug reports and updates on the port:
 > **https://discord.gg/uQddmU7Vra**
 
+## This fork: extended edition
+
+> This is a fork of [Pencea-Flavius/Minecraft-PE-PSP](https://github.com/Pencea-Flavius/Minecraft-PE-PSP)
+> with a large set of additions that bring it closer to modern Minecraft.
+> **Download a ready-to-play build from [Releases](https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest)**
+> and copy the folder into `PSP/GAME/` on your memory stick (EBOOT.PBP and `data/` stay side by side).
+
+**What was added**
+* **Languages:** English, Türkçe, Deutsch, Русский (Options → Language)
+* **Infinite world:** no world border, chunks stream in and out, compressed saves
+* **World generation:** larger biomes, real swamps, great deserts, Skyblock world type
+* **Structures:** villages (plains, savanna, taiga, desert…), desert pyramids, witch huts,
+  strongholds with an End portal, Nether fortresses
+* **Dimensions:** the Nether and the End, with the Ender Dragon
+* **Villagers:** professions, trading with emeralds, they run from zombies; iron golems
+* **Mobs:** wolves, cats, horses, donkeys, mules, endermen, blazes, magma cubes,
+  witches, zombie villagers, silverfish, snow golems, squid, dolphins,
+  cod, salmon, pufferfish and tropical fish
+* **Breeding** for every breedable animal (horse + donkey = mule), baby animals
+* **Enchanting table**, enchantments with glint, XP
+* **Items:** golden apple, enchanted golden apple, gold nuggets, beds (set spawn), new food
+  (mutton, salmon…), status effects (poison, hunger, regeneration, absorption…)
+* **Achievements**, credits screen and lots of smaller fixes
+
+A full list (in Turkish) is in [`YAPILAN_ISLER.txt`](YAPILAN_ISLER.txt).
+
+### Bu fork (Türkçe)
+Orijinal PSP portunun üzerine; Türkçe/Almanca/Rusça dil, sonsuz dünya, köyler ve ticaret,
+Nether ve End, Ender Ejderhası, büyü masası, onlarca yeni mob, çiftleşme, altın elmalar,
+büyük çöller ve daha fazlası eklendi. Hazır oyun için **[Releases](https://github.com/OrkunTarlaci/Minecraft-PE-PSP/releases/latest)**
+sayfasından zip'i indir, klasörü hafıza kartında `PSP/GAME/` içine at.
+Tüm liste: [`YAPILAN_ISLER.txt`](YAPILAN_ISLER.txt)
+
 ## About the port
 
 ### This is a **source-port, not the source code itself**!
